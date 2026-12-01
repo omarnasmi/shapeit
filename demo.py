@@ -1,4 +1,4 @@
-"""Démonstration interactive de ShapeIt — Sprints 1, 2 et 3.
+"""Démonstration interactive de ShapeIt — Sprints 1, 2, 3 et 4.
 
 Lancer depuis la racine du dépôt : python3 demo.py
 Une seule fenêtre Matplotlib avec les boutons Précédent / Suivant.
@@ -10,6 +10,63 @@ import matplotlib.pyplot as plt
 from matplotlib.widgets import Button
 
 from pdl_graph import Graph, draw_graph
+from pdl_graph.converters import (
+    to_networkx, from_networkx, to_numpy, from_numpy,
+    to_pyg_data, from_pyg_data, to_heterodata, from_heterodata,
+)
+
+
+def meme_graphe(original, reconstruit):
+    """Comparer la structure, les poids et les attributs d'un aller-retour."""
+    if original.directed != reconstruit.directed:
+        return False
+    if set(original.adjacency) != set(reconstruit.adjacency):
+        return False
+    for node in original.adjacency:
+        if original.node_attributes.get(node, {}) != reconstruit.node_attributes.get(node, {}):
+            return False
+        if set(original.neighbors(node)) != set(reconstruit.neighbors(node)):
+            return False
+        for voisin in original.neighbors(node):
+            if original.get_edge_weight(node, voisin) != reconstruit.get_edge_weight(node, voisin):
+                return False
+            if original.edge_attributes.get((node, voisin), {}) != reconstruit.edge_attributes.get((node, voisin), {}):
+                return False
+    return True
+
+
+def ajouter_conversion(pages, titre, graphe, convertir, formatter, utilisation):
+    """Exécuter la conversion et enregistrer exclusivement les résultats obtenus."""
+    erreur = None
+    externe = None
+    reconstruit = None
+    informations = []
+    utilisation_reelle = None
+    identique = False
+    try:
+        externe, reconstruit = convertir()
+        informations = formatter(externe)
+        utilisation_reelle = utilisation(externe)
+        identique = meme_graphe(graphe, reconstruit)
+    except Exception as exc:
+        # Une erreur doit être visible, jamais présentée comme un succès.
+        erreur = f"{type(exc).__name__} : {exc}"
+
+    if "Alice" in graphe.adjacency:
+        positions = {"Alice": (-1.05, 0.50), "Google": (1.05, 0.50), "Bob": (0.0, -0.75)}
+    else:
+        positions = {"A": (-1.15, 0.45), "B": (0.0, 0.45),
+                     "C": (1.15, 0.45), "D": (0.0, -0.85)}
+
+    item = page(4, titre, graphe, [], positions=positions,
+                show_weights=True,
+                node_size={"Alice": 47, "Google": 53, "Bob": 42}
+                if "Alice" in graphe.adjacency else 38)
+    item["technique"] = informations
+    item["utilisation"] = utilisation_reelle
+    item["conversion_ok"] = identique and erreur is None
+    item["erreur_conversion"] = erreur
+    pages.append(item)
 
 
 def page(sprint, titre, graphe, resultats, **options):
@@ -310,88 +367,372 @@ def construire_pages():
         node_color=couleurs_visuelles,
     ))
 
+    # SPRINT 4 — Attributs et interopérabilité
+    attributs = Graph(directed=True)
+    attributs.add_edge("Alice", "Google", weight=2)
+    attributs.add_node("Bob")
+    attributs.set_node_attribute("Alice", "type", "personne")
+    attributs.set_node_attribute("Alice", "age", 22)
+    attributs.set_node_attribute("Bob", "type", "personne")
+    attributs.set_node_attribute("Google", "type", "entreprise")
+    attributs.set_edge_attribute("Alice", "Google", "relation", "travaille_pour")
+    attributs.set_edge_attribute("Alice", "Google", "depuis", 2024)
+    pages.append(page(
+        4, "Attributs des sommets et des arêtes", attributs,
+        [
+            "Alice : une personne de 22 ans.",
+            "Google : une entreprise.",
+            "Alice travaille pour Google depuis 2024.",
+            "La relation a un poids de 2.",
+            "Bob : personne sans connexion (sommet isolé).",
+            "ShapeIt stocke ces informations sur les sommets et les arêtes.",
+        ], positions={"Alice": (-1.05, 0.50), "Google": (1.05, 0.50),
+                      "Bob": (0.0, -0.75)}, show_weights=True,
+                      node_size={"Alice": 47, "Google": 53, "Bob": 42},
+    ))
+
+    # Chaque page exécute les vrais convertisseurs et affiche un extrait
+    # de la représentation obtenue, pas seulement un dessin ShapeIt.
+    def executer_networkx():
+        externe = to_networkx(attributs)
+        return externe, from_networkx(externe)
+
+    ajouter_conversion(
+        pages, "Interopérabilité — NetworkX", attributs,
+        executer_networkx,
+        lambda nx_graph: [
+            f"Type : {type(nx_graph).__name__} ; orienté : {nx_graph.is_directed()}",
+            f"Sommets ({nx_graph.number_of_nodes()}) : {list(nx_graph.nodes)}",
+            *[f"Sommet {n} : {dict(attrs)}"
+              for n, attrs in nx_graph.nodes(data=True) if attrs],
+            f"Arêtes ({nx_graph.number_of_edges()}) :",
+            *[f"{source} → {target} : poids={attrs.get('weight', 1)} ; "
+              f"attributs={{{', '.join(f'{k}: {v!r}' for k, v in attrs.items() if k != 'weight')}}}"
+              for source, target, attrs in nx_graph.edges(data=True)],
+        ],
+        lambda nx_graph: (
+            "Calcul d'un chemin avec NetworkX",
+            f"Chemin calculé : {__import__('networkx').shortest_path(nx_graph, 'Alice', 'Google')}"
+        ),
+    )
+
+    zero = Graph()
+    zero.add_edge("A", "B", weight=0)
+    zero.add_edge("B", "C", weight=3)
+    zero.add_node("D")
+    zero.set_node_attribute("A", "age", 22)
+    zero.set_edge_attribute("A", "B", "relation", "ami")
+
+    def executer_numpy():
+        sommets, matrice, masque, metadonnees = to_numpy(
+            zero, return_mask=True, return_metadata=True
+        )
+        reconstruit = from_numpy(
+            sommets, matrice, edge_mask=masque, metadata=metadonnees
+        )
+        return (sommets, matrice, masque, metadonnees), reconstruit
+
+    def details_numpy(externe):
+        noms, matrice, masque, meta = externe
+        # Présentation condensée pour rester lisible dans une fenêtre.
+        return [
+            f"Ordre des sommets : {noms}",
+            "Matrice NumPy des poids :",
+            *["  " + str(list(ligne)) for ligne in matrice.tolist()],
+            "Masque de présence (1 = arête) :",
+            *["  " + str([int(v) for v in ligne]) for ligne in masque.tolist()],
+            f"Métadonnées du sommet A : {meta['node_attributes']['A']}",
+        ]
+
+    ajouter_conversion(
+        pages, "Interopérabilité — NumPy", zero,
+        executer_numpy,
+        details_numpy,
+        lambda externe: ("NumPy compte les connexions grâce au masque",
+                         f"Connexions orientées : {int(externe[2].sum())} ; arêtes ShapeIt : {len(zero.edges())}"),
+    )
+
+    def executer_pyg():
+        externe = to_pyg_data(zero)
+        return externe, from_pyg_data(externe)
+
+    ajouter_conversion(
+        pages, "Interopérabilité — PyG Data", zero,
+        executer_pyg,
+        lambda data: [
+            f"Type : {type(data).__name__}",
+            f"Sommets ({data.num_nodes}) : {list(data.node_labels)}",
+            f"Connexions (edge_index) : {data.edge_index.tolist()}",
+            f"Poids (edge_weight) : {data.edge_weight.tolist()}",
+            *[f"Attributs de {name} : {attrs}"
+              for name, attrs in zip(data.node_labels, data.node_attributes) if attrs],
+        ],
+        lambda data: (
+            "Lecture des tenseurs avec PyTorch Geometric",
+            f"{data.edge_index.shape[1]} connexions orientées pour "
+            f"{data.num_nodes} sommets (une arête non orientée apparaît dans les deux sens)."
+        ),
+    )
+
+    def executer_hetero():
+        externe = to_heterodata(attributs)
+        return externe, from_heterodata(externe)
+
+    def details_hetero(data):
+        lignes = [f"Type : {type(data).__name__}",
+                  f"Types de sommets : {list(data.node_types)}"]
+        for node_type in data.node_types:
+            store = data[node_type]
+            lignes.append(f"{node_type} ({store.num_nodes}) : {list(store.node_labels)}")
+        for relation in data.edge_types:
+            store = data[relation]
+            lignes.append(f"Relation : {relation}")
+            lignes.append(f"  edge_index : {store.edge_index.tolist()}")
+            lignes.append(f"  poids : {store.edge_weight.tolist()}")
+        return lignes
+
+    ajouter_conversion(
+        pages, "Interopérabilité — PyG HeteroData", attributs,
+        executer_hetero,
+        details_hetero,
+        lambda data: (
+            "Répartition des sommets par type dans PyG",
+            "; ".join(f"{node_type} : {data[node_type].num_nodes} sommets"
+                      for node_type in data.node_types)
+            + f" ; {len(data.edge_types)} type(s) de relation"
+        ),
+    )
+
     return pages
 
 
 def lancer_diaporama(pages):
-    """Afficher toutes les démonstrations dans une seule fenêtre Matplotlib."""
+    """Démonstration autonome : une page explique sa conversion sans commentaire oral."""
     if not pages:
         return
 
-    figure = plt.figure(figsize=(12, 7.5))
-    figure.canvas.manager.set_window_title("ShapeIt — Démonstration")
-    graphe_ax = figure.add_axes([0.04, 0.23, 0.60, 0.65])
-    info_ax = figure.add_axes([0.66, 0.22, 0.31, 0.65])
-    precedent_ax = figure.add_axes([0.31, 0.055, 0.15, 0.065])
-    suivant_ax = figure.add_axes([0.54, 0.055, 0.15, 0.065])
-    bouton_precedent = Button(precedent_ax, "Précédent")
-    bouton_suivant = Button(suivant_ax, "Suivant")
-    etat = {"index": 0}
+    fig = plt.figure(figsize=(14, 8.5), facecolor="#f8fafc")
+    if getattr(fig.canvas, "manager", None) is not None:
+        fig.canvas.manager.set_window_title("ShapeIt — Démonstration")
+
+    graph_ax = fig.add_axes([0.045, 0.19, 0.435, 0.69])
+    explanation_ax = fig.add_axes([0.515, 0.19, 0.445, 0.69])
+    # Zone défilante à l’intérieur du panneau droit ; le titre reste visible.
+    content_ax = fig.add_axes([0.515, 0.205, 0.445, 0.565])
+    verdict_ax = fig.add_axes([0.055, 0.125, 0.89, 0.058])
+    previous_ax = fig.add_axes([0.32, 0.035, 0.15, 0.064])
+    next_ax = fig.add_axes([0.53, 0.035, 0.15, 0.064])
+    previous_button = Button(previous_ax, "◀  Précédent", color="#e2e8f0", hovercolor="#cbd5e1")
+    next_button = Button(next_ax, "Suivant  ▶", color="#dbeafe", hovercolor="#bfdbfe")
+    state = {"index": 0, "scroll": 0.0, "scroll_max": 0.0, "scroll_positions": []}
+
+    def clean_panel(ax):
+        ax.clear()
+        ax.set_facecolor("#ffffff")
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for spine in ax.spines.values():
+            spine.set_color("#dbe3ee")
+
+    def paragraph(ax, text, y, size=10, color="#334155", width=49, dy=0.038):
+        """Texte lisible sans chevauchement, retourne le y de la prochaine ligne."""
+        for line in textwrap.wrap(str(text), width=width,
+                                  break_long_words=False, break_on_hyphens=False) or [""]:
+            ax.text(0.055, y, line, fontsize=size, color=color,
+                    va="top", transform=ax.transAxes, clip_on=True)
+            y -= dy
+        return y
+
+    def titre_section(ax, number, title, y):
+        ax.text(0.055, y, f"{number}. {title}", va="top", fontsize=11,
+                color="#1d4ed8", fontweight="bold", transform=ax.transAxes)
+        return y - 0.055
+
+    def appliquer_defilement():
+        """Décaler les textes sans couper les lignes ni recréer les pages."""
+        offset = state["scroll"]
+        for artist, (x, original_y) in state["scroll_positions"]:
+            artist.set_position((x, original_y + offset))
+
+    def faire_defiler(event):
+        """La molette défile seulement dans la partie droite du Sprint 4."""
+        if event.inaxes is not content_ax or state["scroll_max"] <= 0:
+            return
+        nouveau = max(0.0, min(state["scroll_max"],
+                               state["scroll"] - event.step * 0.075))
+        if nouveau != state["scroll"]:
+            state["scroll"] = nouveau
+            appliquer_defilement()
+            fig.canvas.draw_idle()
+
+    def render_external(item):
+        """Afficher des explications fixes et des résultats obtenus réellement."""
+        clean_panel(explanation_ax)
+        clean_panel(content_ax)
+        content_ax.set_visible(True)
+        for spine in content_ax.spines.values():
+            spine.set_visible(False)
+        lib = item["titre"].split("—")[-1].strip()
+        explanation_ax.text(0.055, 0.97, "SPRINT 4  •  INTEROPÉRABILITÉ",
+                            fontsize=10.5, color="#1d4ed8", fontweight="bold", va="top")
+        explanation_ax.text(0.055, 0.91, lib, fontsize=15.5,
+                            color="#0f172a", fontweight="bold", va="top")
+
+        descriptions = {
+            "NetworkX": (
+                "to_networkx(graphe)",
+                "Le graphe ShapeIt devient un graphe NetworkX : sommets, arêtes, poids et attributs sont transmis.",
+                "from_networkx(graphe_networkx)",
+            ),
+            "NumPy": (
+                "to_numpy(graphe, return_mask=True, return_metadata=True)",
+                "Les poids deviennent une matrice NumPy. Un masque distingue une arête de poids 0 d'une absence d'arête.",
+                "from_numpy(sommets, matrice, edge_mask=masque, metadata=metadonnees)",
+            ),
+            "PyG Data": (
+                "to_pyg_data(graphe)",
+                "Les arêtes deviennent des indices dans edge_index et leurs poids sont stockés dans edge_weight.",
+                "from_pyg_data(data)",
+            ),
+            "PyG HeteroData": (
+                "to_heterodata(graphe)",
+                "Les sommets et les relations sont regroupés par types dans un objet HeteroData.",
+                "from_heterodata(data)",
+            ),
+        }
+        conversion, description, retour = descriptions[lib]
+        y = 0.975
+
+        def section(title, body, current_y):
+            content_ax.text(0.055, current_y, title, fontsize=10.3,
+                                fontweight="bold", color="#1d4ed8", va="top", clip_on=True)
+            current_y -= 0.041
+            current_y = paragraph(content_ax, body, current_y,
+                                  size=9.4, width=52, dy=0.034)
+            return current_y - 0.020
+
+        y = section("1. CONVERTIR SHAPEIT", description, y)
+        # These strings identify actual functions; do not claim they are computed values.
+        y = paragraph(content_ax, conversion, y, size=8.0,
+                      width=60, color="#475569", dy=0.031) - 0.018
+
+        utilisation = item.get("utilisation")
+        if utilisation is not None:
+            action, valeur = utilisation
+            y = section("2. UTILISER LA BIBLIOTHÈQUE EXTERNE", action, y)
+            y = paragraph(content_ax, valeur, y, size=9.3,
+                          width=52, color="#166534", dy=0.034) - 0.017
+        else:
+            y = section("2. UTILISER LA BIBLIOTHÈQUE EXTERNE",
+                        "Impossible : la conversion ou l'utilisation a rencontré une erreur.", y)
+
+        y = section("3. RECONSTRUIRE DANS SHAPEIT",
+                    "Le résultat externe est reconverti en graphe ShapeIt, puis comparé au graphe initial.", y)
+        y = paragraph(content_ax, retour, y, size=8.0,
+                      width=60, color="#475569", dy=0.031) - 0.018
+
+        content_ax.text(0.055, y, "DONNÉES LUES DANS LA BIBLIOTHÈQUE EXTERNE",
+                            fontsize=9.0, fontweight="bold", color="#475569", va="top", clip_on=True)
+        y -= 0.040
+
+        # IMPORTANT : cette section utilise UNIQUEMENT les résultats du formatter
+        # exécuté sur l'objet externe. Aucune valeur d'exemple n'est recopiée ici.
+        if item.get("erreur_conversion"):
+            lignes = [f"Échec : {item['erreur_conversion']}"]
+        else:
+            lignes = item.get("technique", [])
+        for raw in lignes:
+            for line in textwrap.wrap(str(raw), width=58,
+                                      break_long_words=False,
+                                      break_on_hyphens=False) or [""]:
+                content_ax.text(0.055, y, line, fontsize=8.0,
+                                family="monospace", color="#475569", va="top", clip_on=True)
+                y -= 0.025
+
+        # Conserver TOUS les résultats, même au-delà de la hauteur visible.
+        # La molette déplace uniquement les textes, sans recalculer le graphe.
+        state["scroll_max"] = max(0.0, 0.06 - y)
+        state["scroll_positions"] = [
+            (artist, artist.get_position()) for artist in content_ax.texts
+        ]
+        appliquer_defilement()
+
+        clean_panel(verdict_ax)
+        success = item.get("conversion_ok", False)
+        if item.get("erreur_conversion"):
+            message = "ÉCHEC : la conversion n'a pas pu être vérifiée"
+        elif success:
+            message = "Comparaison avec le graphe initial : données conservées"
+        else:
+            message = "ATTENTION : différences détectées après reconstruction"
+        verdict_ax.text(0.025, 0.5, message, fontsize=10.5,
+                        fontweight="bold", color="#15803d" if success else "#b91c1c",
+                        va="center")
+        verdict_ax.set_visible(True)
+
+    def render_regular(item):
+        content_ax.set_visible(False)
+        state["scroll_max"] = 0.0
+        state["scroll_positions"] = []
+        clean_panel(explanation_ax)
+        explanation_ax.text(0.055, 0.95, f"SPRINT {item['sprint']}",
+                            fontsize=11, fontweight="bold", color="#1d4ed8", va="top")
+        explanation_ax.text(0.055, 0.87, item["titre"],
+                            fontsize=14, fontweight="bold", color="#0f172a", va="top")
+        y = 0.73
+        for line in item["resultats"]:
+            y = paragraph(explanation_ax, line, y, size=10, width=47, dy=0.039) - 0.032
+        verdict_ax.set_visible(False)  # pas d'encadré de navigation inutile
 
     def afficher():
-        index = etat["index"]
+        state["scroll"] = 0.0
+        index = state["index"]
         item = pages[index]
-        graphe_ax.clear()
-        info_ax.clear()
-        draw_graph(
-            item["graphe"],
-            ax=graphe_ax,
-            show=False,
-            **item["options"],
-        )
+        external = "technique" in item
+        graph_ax.clear()
+        # Initialize non-singular coordinates before drawing directed arrows.
+        graph_ax.set_xlim(-1.8, 1.8)
+        graph_ax.set_ylim(-1.5, 1.5)
+        graph_ax.set_facecolor("#f8fafc")
+        draw_graph(item["graphe"], ax=graph_ax, show=False, **item["options"])
+        if external:
+            graph_ax.set_title("GRAPHE INITIAL — SHAPEIT", fontsize=11,
+                               fontweight="bold", color="#1d4ed8", pad=13)
+            render_external(item)
+        else:
+            graph_ax.set_title("")
+            render_regular(item)
 
-        info_ax.set_xlim(0, 1)
-        info_ax.set_ylim(0, 1)
-        info_ax.axis("off")
-        info_ax.text(
-            0, 0.99,
-            f"SPRINT {item['sprint']}",
-            fontsize=11,
-            fontweight="bold",
-            color="#2563eb",
-            va="top",
-        )
-        info_ax.text(
-            0, 0.93, item["titre"],
-            fontsize=13, fontweight="bold",
-            va="top", wrap=True,
-        )
-        y = 0.81
-        for resultat in item["resultats"]:
-            morceaux = textwrap.wrap(
-                str(resultat), width=38,
-                break_long_words=False,
-                break_on_hyphens=False,
-            ) or [""]
-            for morceau in morceaux:
-                info_ax.text(0, y, morceau, fontsize=9.5, va="top")
-                y -= 0.041
-            y -= 0.025
+        fig.suptitle(f"ShapeIt — Démonstration  •  {index + 1} / {len(pages)}",
+                     fontsize=16, fontweight="bold", color="#0f172a", y=0.975)
+        previous_button.label.set_color("#334155" if index > 0 else "#94a3b8")
+        next_button.label.set_color("#334155" if index < len(pages) - 1 else "#94a3b8")
+        fig.canvas.draw_idle()
 
-        figure.suptitle(
-            f"ShapeIt — Démonstration interactive   •   {index + 1} / {len(pages)}",
-            fontsize=15, fontweight="bold", y=0.97,
-        )
-        bouton_precedent.label.set_color(
-            "#555555" if index > 0 else "#aaaaaa"
-        )
-        bouton_suivant.label.set_color(
-            "#555555" if index < len(pages) - 1 else "#aaaaaa"
-        )
-        figure.canvas.draw_idle()
-
-    def precedent(_event):
-        if etat["index"] > 0:
-            etat["index"] -= 1
+    def previous(_event):
+        if state["index"] > 0:
+            state["index"] -= 1
             afficher()
 
-    def suivant(_event):
-        if etat["index"] < len(pages) - 1:
-            etat["index"] += 1
+    def following(_event):
+        if state["index"] < len(pages) - 1:
+            state["index"] += 1
             afficher()
 
-    bouton_precedent.on_clicked(precedent)
-    bouton_suivant.on_clicked(suivant)
+    def keyboard(event):
+        if event.key in ("right", "space", "pagedown"):
+            following(event)
+        elif event.key in ("left", "pageup"):
+            previous(event)
+
+    fig._shapeit_ui = (previous_button, next_button, previous, following, keyboard,
+                       afficher, faire_defiler, content_ax)
+    previous_button.on_clicked(previous)
+    next_button.on_clicked(following)
+    fig.canvas.mpl_connect("key_press_event", keyboard)
+    fig.canvas.mpl_connect("scroll_event", faire_defiler)
     afficher()
     plt.show()
 

@@ -50,6 +50,15 @@ class Graph:
             int | float,
         ] = {}
 
+        # Attributes associated with nodes.
+        self.node_attributes: dict[
+            object, dict[str, object]
+        ] = {}
+
+        # Attributes associated with edges.
+        self.edge_attributes: dict[
+            tuple[object, object], dict[str, object]
+        ] = {}
     # ------------------------------------------------------------------
     # Node operations
     # ------------------------------------------------------------------
@@ -59,12 +68,67 @@ class Graph:
         if node not in self.adjacency:
             self.adjacency[node] = []
 
+    def set_node_attribute(
+        self,
+        node: object,
+        key: str,
+        value: object,
+    ) -> None:
+        """Add or update an attribute of an existing node."""
+        if node not in self.adjacency:
+            raise ValueError("The node does not exist.")
+
+        if node not in self.node_attributes:
+            self.node_attributes[node] = {}
+
+        self.node_attributes[node][key] = value
+
+    def get_node_attribute(
+        self,
+        node: object,
+        key: str,
+    ) -> object:
+        """Return an attribute of an existing node."""
+        if node not in self.adjacency:
+            raise ValueError("The node does not exist.")
+
+        if key not in self.node_attributes.get(node, {}):
+            raise ValueError("The attribute does not exist.")
+
+        return self.node_attributes[node][key]
+
+    def remove_node_attribute(
+        self,
+        node: object,
+        key: str,
+    ) -> None:
+        """Remove an attribute from an existing node."""
+        if node not in self.adjacency:
+            raise ValueError("The node does not exist.")
+
+        if key not in self.node_attributes.get(node, {}):
+            raise ValueError("The attribute does not exist.")
+
+        del self.node_attributes[node][key]
+
     def remove_node(self, node: object) -> None:
         """Remove a node and all edges associated with it."""
         if node not in self.adjacency:
             return
 
         del self.adjacency[node]
+        # Remove the attributes associated with the node.
+        self.node_attributes.pop(node, None)
+
+                # Remove attributes of all edges connected to this node.
+        edges_to_remove = [
+            edge
+            for edge in self.edge_attributes
+            if node in edge
+        ]
+
+        for edge in edges_to_remove:
+            del self.edge_attributes[edge]
 
         # Remove the node from all neighbour lists.
         for neighbors in self.adjacency.values():
@@ -125,6 +189,58 @@ class Graph:
 
             self.weights[(target, source)] = weight
 
+    def set_edge_attribute(
+        self,
+        source: object,
+        target: object,
+        key: str,
+        value: object,
+    ) -> None:
+        """Add or update an attribute of an existing edge."""
+        if not self.has_edge(source, target):
+            raise ValueError("The edge does not exist.")
+
+        if (source, target) not in self.edge_attributes:
+            self.edge_attributes[(source, target)] = {}
+
+        self.edge_attributes[(source, target)][key] = value
+
+        # For undirected graphs, share the same attributes.
+        if not self.directed:
+            self.edge_attributes[(target, source)] = (
+                self.edge_attributes[(source, target)]
+            )
+
+    def get_edge_attribute(
+        self,
+        source: object,
+        target: object,
+        key: str,
+    ) -> object:
+        """Return an attribute of an existing edge."""
+        if not self.has_edge(source, target):
+            raise ValueError("The edge does not exist.")
+
+        if key not in self.edge_attributes.get((source, target), {}):
+            raise ValueError("The attribute does not exist.")
+
+        return self.edge_attributes[(source, target)][key]
+
+    def remove_edge_attribute(
+        self,
+        source: object,
+        target: object,
+        key: str,
+    ) -> None:
+        """Remove an attribute from an existing edge."""
+        if not self.has_edge(source, target):
+            raise ValueError("The edge does not exist.")
+
+        if key not in self.edge_attributes.get((source, target), {}):
+            raise ValueError("The attribute does not exist.")
+
+        del self.edge_attributes[(source, target)][key]
+
     def remove_edge(
         self,
         source: object,
@@ -139,6 +255,8 @@ class Graph:
 
         self.weights.pop((source, target), None)
 
+        self.edge_attributes.pop((source, target), None)
+
         if not self.directed:
             if (
                 target in self.adjacency
@@ -148,6 +266,7 @@ class Graph:
 
             self.weights.pop((target, source), None)
 
+            self.edge_attributes.pop((target, source), None)
     # ------------------------------------------------------------------
     # Query helpers
     # ------------------------------------------------------------------
