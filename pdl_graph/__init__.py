@@ -8,7 +8,7 @@ Public API
 ----------
 - :class:`Graph` – adjacency-list graph supporting directed and undirected
   modes.
-- :func:`draw_graph` / :func:`visualize_graph` – draw an undirected graph
+- :func:`draw_graph` / :func:`visualize_graph` – draw a graph
   with Matplotlib (``visualize_graph`` is a public alias for ``draw_graph``).
 
 Example

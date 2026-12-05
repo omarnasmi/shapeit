@@ -2,7 +2,8 @@
 
 This module exposes the :class:`Graph` class, an adjacency-list
 implementation that supports both directed and undirected graphs.
-Nodes can be any hashable Python object (strings, integers, …).
+
+Nodes can be any hashable Python object (strings, integers, ...).
 
 Typical usage
 -------------
@@ -34,6 +35,7 @@ class Graph:
         directed (bool): True if the graph is directed.
         adjacency (dict): Mapping from each node to its neighbours.
         weights (dict): Mapping from an edge to its numerical weight.
+        signs (dict): Mapping from an edge to its sign ("+" or "-").
     """
 
     def __init__(self, directed: bool = False) -> None:
@@ -51,6 +53,13 @@ class Graph:
         self.weights: dict[
             tuple[object, object],
             int | float,
+        ] = {}
+
+        # Edge signs are stored separately from weights.
+        # An edge is positive by default.
+        self.signs: dict[
+            tuple[object, object],
+            str,
         ] = {}
 
     # ------------------------------------------------------------------
@@ -75,14 +84,24 @@ class Graph:
                 neighbors.remove(node)
 
         # Remove all weights related to the deleted node.
-        edges_to_remove = [
+        weights_to_remove = [
             edge
             for edge in self.weights
             if node in edge
         ]
 
-        for edge in edges_to_remove:
+        for edge in weights_to_remove:
             del self.weights[edge]
+
+        # Remove all signs related to the deleted node.
+        signs_to_remove = [
+            edge
+            for edge in self.signs
+            if node in edge
+        ]
+
+        for edge in signs_to_remove:
+            del self.signs[edge]
 
     # ------------------------------------------------------------------
     # Edge operations
@@ -93,6 +112,7 @@ class Graph:
         source: object,
         target: object,
         weight: int | float = 1,
+        sign: str = "+",
     ) -> None:
         """Add an edge between source and target.
 
@@ -102,9 +122,12 @@ class Graph:
             source: Origin node.
             target: Destination node.
             weight: Numerical edge weight. Defaults to 1.
+            sign: Edge sign, either "+" or "-".
+                Defaults to "+".
 
         Raises:
             TypeError: If weight is not numeric.
+            ValueError: If sign is neither "+" nor "-".
         """
         if (
             not isinstance(weight, (int, float))
@@ -114,6 +137,11 @@ class Graph:
                 "The edge weight must be numeric."
             )
 
+        if sign not in {"+", "-"}:
+            raise ValueError(
+                "The edge sign must be '+' or '-'."
+            )
+
         self.add_node(source)
         self.add_node(target)
 
@@ -121,19 +149,21 @@ class Graph:
             self.adjacency[source].append(target)
 
         self.weights[(source, target)] = weight
+        self.signs[(source, target)] = sign
 
         if not self.directed:
             if source not in self.adjacency[target]:
                 self.adjacency[target].append(source)
 
             self.weights[(target, source)] = weight
+            self.signs[(target, source)] = sign
 
     def remove_edge(
         self,
         source: object,
         target: object,
     ) -> None:
-        """Remove an edge and its associated weight."""
+        """Remove an edge and its associated weight and sign."""
         if (
             source in self.adjacency
             and target in self.adjacency[source]
@@ -141,6 +171,7 @@ class Graph:
             self.adjacency[source].remove(target)
 
         self.weights.pop((source, target), None)
+        self.signs.pop((source, target), None)
 
         if not self.directed:
             if (
@@ -150,6 +181,7 @@ class Graph:
                 self.adjacency[target].remove(source)
 
             self.weights.pop((target, source), None)
+            self.signs.pop((target, source), None)
 
     # ------------------------------------------------------------------
     # Query helpers
@@ -169,15 +201,11 @@ class Graph:
                 if self.directed:
                     result.append((source, target))
                 else:
-                    edge = frozenset(
-                        (source, target)
-                    )
+                    edge = frozenset((source, target))
 
                     if edge not in seen:
                         seen.add(edge)
-                        result.append(
-                            (source, target)
-                        )
+                        result.append((source, target))
 
         return result
 
@@ -208,9 +236,58 @@ class Graph:
                 "does not exist."
             )
 
-        return self.weights[
-            (source, target)
-        ]
+        return self.weights[(source, target)]
+
+    def get_edge_sign(
+        self,
+        source: object,
+        target: object,
+    ) -> str:
+        """Return the sign associated with an edge.
+
+        Raises:
+            ValueError: If the edge does not exist.
+        """
+        if not self.has_edge(source, target):
+            raise ValueError(
+                f"The edge ({source!r}, {target!r}) "
+                "does not exist."
+            )
+
+        return self.signs[(source, target)]
+
+    def set_edge_sign(
+        self,
+        source: object,
+        target: object,
+        sign: str,
+    ) -> None:
+        """Modify the sign associated with an existing edge.
+
+        Args:
+            source: Origin node.
+            target: Destination node.
+            sign: New sign, either "+" or "-".
+
+        Raises:
+            ValueError: If the edge does not exist.
+            ValueError: If sign is neither "+" nor "-".
+        """
+        if sign not in {"+", "-"}:
+            raise ValueError(
+                "The edge sign must be '+' or '-'."
+            )
+
+        if not self.has_edge(source, target):
+            raise ValueError(
+                f"The edge ({source!r}, {target!r}) "
+                "does not exist."
+            )
+
+        self.signs[(source, target)] = sign
+
+        if not self.directed:
+            self.signs[(target, source)] = sign
 
     def neighbors(
         self,
@@ -255,8 +332,7 @@ class Graph:
 
         in_degree = sum(
             1
-            for neighbors
-            in self.adjacency.values()
+            for neighbors in self.adjacency.values()
             if node in neighbors
         )
 
@@ -319,16 +395,10 @@ class Graph:
             for node in self.adjacency
         }
 
-        for source, neighbors in (
-            self.adjacency.items()
-        ):
+        for source, neighbors in self.adjacency.items():
             for target in neighbors:
-                connections[source].add(
-                    target
-                )
-                connections[target].add(
-                    source
-                )
+                connections[source].add(target)
+                connections[target].add(source)
 
         for node in self.adjacency:
             if node in visited:
@@ -343,20 +413,12 @@ class Graph:
                 current = stack.pop()
                 component.add(current)
 
-                for neighbor in (
-                    connections[current]
-                ):
+                for neighbor in connections[current]:
                     if neighbor not in visited:
-                        visited.add(
-                            neighbor
-                        )
-                        stack.append(
-                            neighbor
-                        )
+                        visited.add(neighbor)
+                        stack.append(neighbor)
 
-            components.append(
-                component
-            )
+            components.append(component)
 
         return components
 
@@ -383,9 +445,7 @@ class Graph:
             stack = [
                 (
                     start,
-                    iter(
-                        self.adjacency[start]
-                    ),
+                    iter(self.adjacency[start]),
                 )
             ]
 
@@ -402,18 +462,12 @@ class Graph:
                     stack.pop()
 
                 elif neighbor not in visited:
-                    visited.add(
-                        neighbor
-                    )
+                    visited.add(neighbor)
 
                     stack.append(
                         (
                             neighbor,
-                            iter(
-                                self.adjacency[
-                                    neighbor
-                                ]
-                            ),
+                            iter(self.adjacency[neighbor]),
                         )
                     )
 
@@ -423,13 +477,9 @@ class Graph:
             for node in self.adjacency
         }
 
-        for source, neighbors in (
-            self.adjacency.items()
-        ):
+        for source, neighbors in self.adjacency.items():
             for target in neighbors:
-                reversed_graph[
-                    target
-                ].append(source)
+                reversed_graph[target].append(source)
 
         visited.clear()
         components = []
@@ -448,20 +498,12 @@ class Graph:
                 node = stack.pop()
                 component.add(node)
 
-                for neighbor in (
-                    reversed_graph[node]
-                ):
+                for neighbor in reversed_graph[node]:
                     if neighbor not in visited:
-                        visited.add(
-                            neighbor
-                        )
-                        stack.append(
-                            neighbor
-                        )
+                        visited.add(neighbor)
+                        stack.append(neighbor)
 
-            components.append(
-                component
-            )
+            components.append(component)
 
         return components
 
@@ -492,10 +534,7 @@ class Graph:
             row: list[int] = []
 
             for target in nodes:
-                if (
-                    target
-                    in self.adjacency[source]
-                ):
+                if target in self.adjacency[source]:
                     row.append(1)
                 else:
                     row.append(0)
@@ -529,20 +568,12 @@ class Graph:
         while queue:
             current = queue.popleft()
 
-            path.append(
-                current
-            )
+            path.append(current)
 
-            for neighbor in (
-                self.neighbors(current)
-            ):
+            for neighbor in self.neighbors(current):
                 if neighbor not in visited:
-                    visited.add(
-                        neighbor
-                    )
-                    queue.append(
-                        neighbor
-                    )
+                    visited.add(neighbor)
+                    queue.append(neighbor)
 
         return path
 
@@ -567,21 +598,14 @@ class Graph:
             if current in visited:
                 continue
 
-            visited.add(
-                current
-            )
-
-            path.append(
-                current
-            )
+            visited.add(current)
+            path.append(current)
 
             for neighbor in reversed(
                 self.neighbors(current)
             ):
                 if neighbor not in visited:
-                    stack.append(
-                        neighbor
-                    )
+                    stack.append(neighbor)
 
         return path
 
@@ -614,9 +638,7 @@ class Graph:
         current = start
 
         for _ in range(steps):
-            node_neighbors = (
-                self.neighbors(current)
-            )
+            node_neighbors = self.neighbors(current)
 
             if not node_neighbors:
                 break
@@ -625,9 +647,7 @@ class Graph:
                 node_neighbors
             )
 
-            path.append(
-                current
-            )
+            path.append(current)
 
         return path
 
@@ -722,24 +742,17 @@ class Graph:
             )
 
             # Ignore outdated entries.
-            if (
-                current_distance
-                > distances[current]
-            ):
+            if current_distance > distances[current]:
                 continue
 
             # Destination reached.
             if current == end:
                 break
 
-            for neighbor in (
-                self.neighbors(current)
-            ):
-                weight = (
-                    self.get_edge_weight(
-                        current,
-                        neighbor,
-                    )
+            for neighbor in self.neighbors(current):
+                weight = self.get_edge_weight(
+                    current,
+                    neighbor,
                 )
 
                 new_distance = (
@@ -747,25 +760,15 @@ class Graph:
                     + weight
                 )
 
-                if (
-                    new_distance
-                    < distances[neighbor]
-                ):
-                    distances[
-                        neighbor
-                    ] = new_distance
-
-                    previous[
-                        neighbor
-                    ] = current
+                if new_distance < distances[neighbor]:
+                    distances[neighbor] = new_distance
+                    previous[neighbor] = current
 
                     heapq.heappush(
                         priority_queue,
                         (
                             new_distance,
-                            next(
-                                tie_breaker
-                            ),
+                            next(tie_breaker),
                             neighbor,
                         ),
                     )
@@ -781,13 +784,8 @@ class Graph:
         current = end
 
         while current is not None:
-            path.append(
-                current
-            )
-
-            current = previous[
-                current
-            ]
+            path.append(current)
+            current = previous[current]
 
         path.reverse()
 

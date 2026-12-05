@@ -2,18 +2,14 @@
 
 Each test function exercises a single public method or a closely related
 pair of methods to keep failure messages narrow and easy to diagnose.
-Tests follow the **Arrange / Act / Assert** pattern.
+Tests follow the Arrange / Act / Assert pattern.
 """
 
 from pdl_graph import Graph
 
 
 def test_add_node():
-    """Adding a node inserts it into the adjacency mapping with no neighbours.
-
-    A newly added node must appear as a key in :attr:`~pdl_graph.Graph.adjacency`
-    with an empty neighbour list.
-    """
+    """Adding a node inserts it into the adjacency mapping."""
     g = Graph()
 
     g.add_node("A")
@@ -22,11 +18,7 @@ def test_add_node():
 
 
 def test_add_edge():
-    """Adding an undirected edge registers both directions in the adjacency mapping.
-
-    For an undirected graph, ``add_edge(A, B)`` must make *B* a neighbour of
-    *A* **and** *A* a neighbour of *B*.
-    """
+    """Adding an undirected edge registers both directions."""
     g = Graph()
 
     g.add_edge("A", "B")
@@ -36,11 +28,7 @@ def test_add_edge():
 
 
 def test_remove_edge():
-    """Removing an undirected edge clears both directions.
-
-    After ``remove_edge(A, B)`` neither *B* should appear in the neighbours
-    of *A* nor *A* in the neighbours of *B*.
-    """
+    """Removing an undirected edge clears both directions."""
     g = Graph()
 
     g.add_edge("A", "B")
@@ -51,12 +39,7 @@ def test_remove_edge():
 
 
 def test_remove_node():
-    """Removing a node deletes it and all references to it from other adjacency lists.
-
-    After ``remove_node(B)``:
-    - *B* must not be present as a key in :attr:`~pdl_graph.Graph.adjacency`.
-    - *B* must not appear in the neighbour list of any remaining node.
-    """
+    """Removing a node deletes it and all references to it."""
     g = Graph()
 
     g.add_edge("A", "B")
@@ -67,11 +50,7 @@ def test_remove_node():
 
 
 def test_directed_graph():
-    """A directed graph only stores the edge in the stated direction.
-
-    After ``add_edge(A, B)`` on a directed graph, *B* should be a neighbour
-    of *A* but *A* must **not** be a neighbour of *B*.
-    """
+    """A directed graph only stores the stated direction."""
     g = Graph(directed=True)
 
     g.add_edge("A", "B")
@@ -81,14 +60,7 @@ def test_directed_graph():
 
 
 def test_adjacency_matrix():
-    """The adjacency matrix correctly reflects a single undirected edge.
-
-    For a graph with one edge ``(A, B)``, the matrix should be::
-
-        nodes = ["A", "B"]
-        matrix = [[0, 1],
-                  [1, 0]]
-    """
+    """The adjacency matrix reflects an undirected edge."""
     g = Graph()
 
     g.add_edge("A", "B")
@@ -98,16 +70,12 @@ def test_adjacency_matrix():
     assert nodes == ["A", "B"]
     assert matrix == [
         [0, 1],
-        [1, 0]
+        [1, 0],
     ]
 
 
 def test_degree():
-    """The degree of a node equals the number of its direct neighbours.
-
-    Node *A* is connected to both *B* and *C* so its degree must be 2,
-    while *B* and *C* each have degree 1.
-    """
+    """The degree equals the number of direct neighbours."""
     g = Graph()
 
     g.add_edge("A", "B")
@@ -119,12 +87,7 @@ def test_degree():
 
 
 def test_has_edge():
-    """has_edge returns True for existing edges and False otherwise.
-
-    For an undirected graph both ``has_edge(A, B)`` and ``has_edge(B, A)``
-    must return ``True`` when the edge exists.  A query for a non-existent
-    edge must return ``False``.
-    """
+    """has_edge returns True for existing edges."""
     g = Graph()
 
     g.add_edge("A", "B")
@@ -135,11 +98,7 @@ def test_has_edge():
 
 
 def test_edges():
-    """edges() returns every undirected edge exactly once.
-
-    For an undirected graph with two edges ``(A-B)`` and ``(A-C)`` the
-    returned list must have length 2 and contain both tuples.
-    """
+    """edges() returns every undirected edge once."""
     g = Graph()
 
     g.add_edge("A", "B")
@@ -151,11 +110,7 @@ def test_edges():
 
 
 def test_edges_directed():
-    """edges() for a directed graph includes each directed edge independently.
-
-    Adding ``(A→B)`` and ``(B→A)`` to a directed graph must yield two
-    distinct entries in :meth:`~pdl_graph.Graph.edges`.
-    """
+    """Directed edges are stored independently."""
     g = Graph(directed=True)
 
     g.add_edge("A", "B")
@@ -166,10 +121,10 @@ def test_edges_directed():
     assert ("B", "A") in g.edges()
 
 
-
 def test_density_empty_graph():
     """An empty graph has density 0."""
     g = Graph()
+
     assert g.density() == 0.0
 
 
@@ -177,20 +132,24 @@ def test_density_single_node():
     """A graph with one node has density 0."""
     g = Graph()
     g.add_node("A")
+
     assert g.density() == 0.0
 
 
 def test_density_without_edges():
     """A graph without edges has density 0."""
     g = Graph()
+
     g.add_node("A")
     g.add_node("B")
+
     assert g.density() == 0.0
 
 
 def test_density_undirected_graph():
     """Check density of a partially connected undirected graph."""
     g = Graph()
+
     g.add_edge("A", "B")
     g.add_edge("B", "C")
 
@@ -200,6 +159,7 @@ def test_density_undirected_graph():
 def test_density_directed_graph():
     """Check density of a partially connected directed graph."""
     g = Graph(directed=True)
+
     g.add_edge("A", "B")
     g.add_edge("B", "C")
 
@@ -209,6 +169,7 @@ def test_density_directed_graph():
 def test_density_complete_graph():
     """A complete undirected graph has density 1."""
     g = Graph()
+
     g.add_edge("A", "B")
     g.add_edge("A", "C")
     g.add_edge("B", "C")
@@ -217,8 +178,9 @@ def test_density_complete_graph():
 
 
 def test_density_self_loop():
-    """Self-loops are ignored in the density calculation."""
+    """Self-loops are ignored in density calculation."""
     g = Graph()
+
     g.add_edge("A", "A")
     g.add_node("B")
 
@@ -228,13 +190,19 @@ def test_density_self_loop():
 def test_density_complete_directed_graph():
     """A complete directed graph has density 1."""
     g = Graph(directed=True)
+
     g.add_edge("A", "B")
     g.add_edge("B", "A")
 
     assert g.density() == 1.0
 
+
+# ============================================================
+# EDGE WEIGHTS
+# ============================================================
+
 def test_default_edge_weight():
-    """An edge without an explicit weight has a default weight of 1."""
+    """An edge without explicit weight has weight 1."""
     g = Graph()
 
     g.add_edge("A", "B")
@@ -244,7 +212,7 @@ def test_default_edge_weight():
 
 
 def test_custom_edge_weight():
-    """An edge can store and return a custom numerical weight."""
+    """An edge can store a custom numerical weight."""
     g = Graph()
 
     g.add_edge("A", "B", 5)
@@ -254,7 +222,7 @@ def test_custom_edge_weight():
 
 
 def test_directed_edge_weight():
-    """A directed graph stores the weight only in the given direction."""
+    """A directed graph stores weight in the given direction."""
     g = Graph(directed=True)
 
     g.add_edge("A", "B", 4)
@@ -263,7 +231,7 @@ def test_directed_edge_weight():
 
 
 def test_remove_edge_removes_weight():
-    """Removing an edge also removes its stored weight."""
+    """Removing an edge removes its stored weight."""
     g = Graph()
 
     g.add_edge("A", "B", 6)
@@ -274,7 +242,7 @@ def test_remove_edge_removes_weight():
 
 
 def test_remove_node_removes_weights():
-    """Removing a node also removes every weight linked to that node."""
+    """Removing a node removes every associated weight."""
     g = Graph()
 
     g.add_edge("A", "B", 3)
@@ -299,8 +267,12 @@ def test_invalid_edge_weight():
         pass
 
 
+# ============================================================
+# SHORTEST PATH
+# ============================================================
+
 def test_shortest_path_weighted():
-    """Dijkstra returns the shortest weighted path and its total distance."""
+    """Dijkstra returns the shortest weighted path."""
     g = Graph()
 
     g.add_edge("A", "B", 4)
@@ -316,7 +288,7 @@ def test_shortest_path_weighted():
 
 
 def test_shortest_path_unweighted():
-    """Unweighted edges are treated as having a cost of 1."""
+    """Unweighted edges have a cost of 1."""
     g = Graph()
 
     g.add_edge("A", "B")
@@ -329,7 +301,7 @@ def test_shortest_path_unweighted():
 
 
 def test_shortest_path_directed():
-    """Shortest path respects edge direction in a directed graph."""
+    """Shortest path respects edge direction."""
     g = Graph(directed=True)
 
     g.add_edge("A", "B", 2)
@@ -342,7 +314,7 @@ def test_shortest_path_directed():
 
 
 def test_shortest_path_same_node():
-    """The shortest path from a node to itself has distance 0."""
+    """A path from a node to itself has distance 0."""
     g = Graph()
 
     g.add_node("A")
@@ -354,7 +326,7 @@ def test_shortest_path_same_node():
 
 
 def test_shortest_path_missing_start():
-    """A missing starting node must raise ValueError."""
+    """Missing starting node raises ValueError."""
     g = Graph()
 
     g.add_node("B")
@@ -367,7 +339,7 @@ def test_shortest_path_missing_start():
 
 
 def test_shortest_path_missing_end():
-    """A missing destination node must raise ValueError."""
+    """Missing destination raises ValueError."""
     g = Graph()
 
     g.add_node("A")
@@ -380,7 +352,7 @@ def test_shortest_path_missing_end():
 
 
 def test_shortest_path_no_path():
-    """A graph with no route between the nodes must raise ValueError."""
+    """No route between nodes raises ValueError."""
     g = Graph()
 
     g.add_node("A")
@@ -394,7 +366,7 @@ def test_shortest_path_no_path():
 
 
 def test_shortest_path_negative_weight():
-    """Dijkstra must reject negative edge weights."""
+    """Dijkstra rejects negative edge weights."""
     g = Graph()
 
     g.add_edge("A", "B", -2)
@@ -404,3 +376,170 @@ def test_shortest_path_negative_weight():
         assert False
     except ValueError:
         pass
+
+
+# ============================================================
+# SIGNED GRAPHS
+# ============================================================
+
+def test_default_edge_sign():
+    """An edge is positive by default."""
+    g = Graph()
+
+    g.add_edge("A", "B")
+
+    assert g.get_edge_sign("A", "B") == "+"
+    assert g.get_edge_sign("B", "A") == "+"
+
+
+def test_negative_edge_sign():
+    """An edge can explicitly have a negative sign."""
+    g = Graph()
+
+    g.add_edge("A", "B", sign="-")
+
+    assert g.get_edge_sign("A", "B") == "-"
+    assert g.get_edge_sign("B", "A") == "-"
+
+
+def test_edge_sign_and_weight_are_independent():
+    """The edge sign is independent from its weight."""
+    g = Graph()
+
+    g.add_edge(
+        "A",
+        "B",
+        weight=5,
+        sign="-",
+    )
+
+    assert g.get_edge_weight("A", "B") == 5
+    assert g.get_edge_sign("A", "B") == "-"
+
+
+def test_set_edge_sign():
+    """The sign of an existing edge can be changed."""
+    g = Graph()
+
+    g.add_edge("A", "B", sign="+")
+    g.set_edge_sign("A", "B", "-")
+
+    assert g.get_edge_sign("A", "B") == "-"
+    assert g.get_edge_sign("B", "A") == "-"
+
+
+def test_directed_edge_sign():
+    """A directed graph stores a sign in one direction."""
+    g = Graph(directed=True)
+
+    g.add_edge("A", "B", sign="-")
+
+    assert g.get_edge_sign("A", "B") == "-"
+    assert not g.has_edge("B", "A")
+
+
+def test_invalid_edge_sign():
+    """An invalid sign must be rejected."""
+    g = Graph()
+
+    try:
+        g.add_edge(
+            "A",
+            "B",
+            sign="invalid",
+        )
+        assert False
+    except ValueError:
+        pass
+
+
+def test_invalid_modified_edge_sign():
+    """Changing an edge to an invalid sign is rejected."""
+    g = Graph()
+
+    g.add_edge("A", "B")
+
+    try:
+        g.set_edge_sign(
+            "A",
+            "B",
+            "invalid",
+        )
+        assert False
+    except ValueError:
+        pass
+
+
+def test_get_sign_missing_edge():
+    """Reading the sign of a missing edge raises ValueError."""
+    g = Graph()
+
+    g.add_node("A")
+    g.add_node("B")
+
+    try:
+        g.get_edge_sign("A", "B")
+        assert False
+    except ValueError:
+        pass
+
+
+def test_set_sign_missing_edge():
+    """Changing the sign of a missing edge raises ValueError."""
+    g = Graph()
+
+    g.add_node("A")
+    g.add_node("B")
+
+    try:
+        g.set_edge_sign("A", "B", "-")
+        assert False
+    except ValueError:
+        pass
+
+
+def test_remove_edge_removes_sign():
+    """Removing an edge removes its stored sign."""
+    g = Graph()
+
+    g.add_edge("A", "B", sign="-")
+    g.remove_edge("A", "B")
+
+    assert ("A", "B") not in g.signs
+    assert ("B", "A") not in g.signs
+
+
+def test_remove_node_removes_signs():
+    """Removing a node removes every associated sign."""
+    g = Graph()
+
+    g.add_edge("A", "B", sign="+")
+    g.add_edge("B", "C", sign="-")
+
+    g.remove_node("B")
+
+    assert ("A", "B") not in g.signs
+    assert ("B", "A") not in g.signs
+    assert ("B", "C") not in g.signs
+    assert ("C", "B") not in g.signs
+
+
+def test_changing_sign_does_not_change_weight():
+    """Changing the sign must not modify the weight."""
+    g = Graph()
+
+    g.add_edge(
+        "A",
+        "B",
+        weight=8,
+        sign="+",
+    )
+
+    g.set_edge_sign(
+        "A",
+        "B",
+        "-",
+    )
+
+    assert g.get_edge_weight("A", "B") == 8
+    assert g.get_edge_sign("A", "B") == "-"
