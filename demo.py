@@ -1,117 +1,112 @@
-"""Demonstration of ShapeIt features from Sprints 1 to 4.
+"""Démonstration interactive de ShapeIt.
 
-Run from the project root: python demo.py
+Lancer depuis la racine du dépôt :
+
+    python demo.py
+
+Une seule fenêtre Matplotlib permet de parcourir les démonstrations
+avec les boutons Précédent / Suivant.
 """
+
+import textwrap
+
+import matplotlib.pyplot as plt
+from matplotlib.widgets import Button
 
 from pdl_graph import Graph, draw_graph
 
 
-def titre(texte):
-    print(f"\n{'=' * 55}\n{texte}\n{'=' * 55}")
+def page(
+    sprint,
+    titre,
+    graphe,
+    resultats,
+    **options,
+):
+    """Préparer une page de démonstration."""
+    return {
+        "sprint": sprint,
+        "titre": titre,
+        "graphe": graphe,
+        "resultats": resultats,
+        "options": options,
+    }
 
 
-def afficher_matrice(graph):
-    sommets, matrice = graph.adjacency_matrix()
+def construire_pages():
+    """Construire toutes les démonstrations ShapeIt."""
 
-    if not sommets:
-        print("Matrice vide")
-        return
-
-    largeur = max(
-        5,
-        *(len(str(s)) + 2 for s in sommets),
-    )
-
-    print(
-        " " * largeur
-        + "".join(
-            f"{str(s):>{largeur}}"
-            for s in sommets
-        )
-    )
-
-    for sommet, ligne in zip(
-        sommets,
-        matrice,
-    ):
-        print(
-            f"{str(sommet):>{largeur}}"
-            + "".join(
-                f"{valeur:>{largeur}}"
-                for valeur in ligne
-            )
-        )
-
-
-def main():
+    pages = []
 
     # =========================================================
     # SPRINT 1
     # =========================================================
 
-    titre(
-        "SPRINT 1 - CRÉATION ET MANIPULATION DE GRAPHES"
-    )
-
     base = Graph()
 
     base.add_node("A")
     base.add_node("B")
-    base.add_edge("A", "B")
-    base.add_edge("B", "C")
 
-    print("Liste d'adjacence :")
-    print(base)
-
-    print(
-        "Sommets :",
-        list(base.adjacency),
-    )
-
-    print(
-        "Arêtes :",
-        base.edges(),
-    )
-
-    print(
-        "Voisins de B :",
-        base.neighbors("B"),
-    )
-
-    print(
-        "Arête A-B présente :",
-        base.has_edge("A", "B"),
-    )
-
-    print(
-        "Arête A-C présente :",
-        base.has_edge("A", "C"),
-    )
-
-    titre(
-        "Manipulation : supprimer une arête et un sommet"
-    )
-
-    base.remove_edge(
+    base.add_edge(
         "A",
         "B",
     )
 
-    print(
-        "Après suppression de A-B :",
-        base.edges(),
+    base.add_edge(
+        "B",
+        "C",
     )
 
-    base.remove_node("C")
-
-    print(
-        "Après suppression de C :"
+    pages.append(
+        page(
+            1,
+            "Création d'un graphe",
+            base,
+            [
+                f"Liste d'adjacence : {base}",
+                f"Sommets : {list(base.adjacency)}",
+                f"Arêtes : {base.edges()}",
+                f"Voisins de B : {base.neighbors('B')}",
+                f"Arête A-B présente : {base.has_edge('A', 'B')}",
+                f"Arête A-C présente : {base.has_edge('A', 'C')}",
+            ],
+            layout="spring",
+        )
     )
 
-    print(base)
+    base_modifie = Graph()
 
-    titre(
-        "Graphe orienté - Sprint 1"
+    base_modifie.add_edge(
+        "A",
+        "B",
+    )
+
+    base_modifie.add_edge(
+        "B",
+        "C",
+    )
+
+    base_modifie.remove_edge(
+        "A",
+        "B",
+    )
+
+    base_modifie.remove_node(
+        "C"
+    )
+
+    pages.append(
+        page(
+            1,
+            "Suppression d'une arête et d'un sommet",
+            base_modifie,
+            [
+                "Départ : arêtes A-B et B-C.",
+                "Suppression de A-B puis du sommet C.",
+                f"Liste finale : {base_modifie}",
+            ],
+            layout="spring",
+        )
     )
 
     direction = Graph(
@@ -128,131 +123,67 @@ def main():
         "C",
     )
 
-    print(
-        "Arêtes orientées :",
-        direction.edges(),
-    )
-
-    print(
-        "A vers B :",
-        direction.has_edge(
-            "A",
-            "B",
-        ),
-    )
-
-    print(
-        "B vers A :",
-        direction.has_edge(
-            "B",
-            "A",
-        ),
-    )
-
-    print(
-        "\nAffichage du graphe orienté "
-        "(fermer la fenêtre pour continuer)."
-    )
-
-    draw_graph(
-        direction,
-        show=True,
-    )
-
-    # =========================================================
-    # SPRINT 2 - NON ORIENTÉ
-    # =========================================================
-
-    titre(
-        "SPRINT 2 - ANALYSE D'UN GRAPHE NON ORIENTÉ"
-    )
-
-    graph = Graph()
-
-    graph.add_edge("A", "B")
-    graph.add_edge("A", "C")
-    graph.add_edge("B", "D")
-
-    titre(
-        "1. Graphe utilisé pour les analyses"
-    )
-
-    print(
-        "Liste d'adjacence :"
-    )
-
-    print(graph)
-
-    print(
-        "Arêtes :",
-        graph.edges(),
-    )
-
-    titre(
-        "2. Degré des sommets"
-    )
-
-    for sommet in graph.adjacency:
-        print(
-            f"Degré de {sommet} : "
-            f"{graph.degree(sommet)}"
+    pages.append(
+        page(
+            1,
+            "Graphe orienté",
+            direction,
+            [
+                f"Arcs : {direction.edges()}",
+                f"A vers B : {direction.has_edge('A', 'B')}",
+                f"B vers A : {direction.has_edge('B', 'A')}",
+                "Les flèches indiquent le sens des relations.",
+            ],
+            layout="spring",
         )
-
-    titre(
-        "3. Densité du graphe"
     )
 
-    n = len(
-        graph.adjacency
+    # =========================================================
+    # SPRINT 2
+    # =========================================================
+
+    analyse = Graph()
+
+    analyse.add_edge(
+        "A",
+        "B",
     )
 
-    m = len(
-        graph.edges()
+    analyse.add_edge(
+        "A",
+        "C",
     )
 
-    maximum = (
-        n * (n - 1) // 2
+    analyse.add_edge(
+        "B",
+        "D",
     )
 
-    print(
-        f"Sommets : {n}, "
-        f"arêtes : {m}, "
-        f"maximum possible : {maximum}"
+    sommets, matrice = (
+        analyse.adjacency_matrix()
     )
 
-    print(
-        f"Densité = {m}/{maximum} = "
-        f"{graph.density():.2f} "
-        f"({graph.density() * 100:.1f} %)"
-    )
-
-    titre(
-        "4. Matrice d'adjacence"
-    )
-
-    afficher_matrice(
-        graph
-    )
-
-    print(
-        "1 : arête présente ; "
-        "0 : arête absente"
-    )
-
-    print(
-        "\nVisualisation du graphe "
-        "non orienté "
-        "(fermer pour continuer)."
-    )
-
-    draw_graph(
-        graph,
-        layout="spring",
-        show=True,
-    )
-
-    titre(
-        "5. Composantes connexes"
+    pages.append(
+        page(
+            2,
+            "Analyse du graphe",
+            analyse,
+            [
+                f"Degré de A : {analyse.degree('A')}",
+                f"Degré de B : {analyse.degree('B')}",
+                f"Densité : {analyse.density():.2f}",
+                f"Ordre de la matrice : {sommets}",
+                *[
+                    f"{sommet} : {ligne}"
+                    for sommet, ligne
+                    in zip(
+                        sommets,
+                        matrice,
+                    )
+                ],
+            ],
+            layout="spring",
+        )
     )
 
     groupes = Graph()
@@ -280,77 +211,32 @@ def main():
         groupes.connected_components()
     )
 
-    print(
-        "Composantes :",
-        [
-            sorted(c)
-            for c in composantes
-        ],
-    )
-
-    print(
-        "Nombre de composantes :",
-        len(composantes),
-    )
-
-    print(
-        "\nVisualisation des composantes "
-        "(fermer pour continuer)."
-    )
-
-    draw_graph(
-        groupes,
-        layout="spring",
-        highlight={
-            "tab:blue": [
-                "A",
-                "B",
-                "C",
+    pages.append(
+        page(
+            2,
+            "Composantes connexes",
+            groupes,
+            [
+                f"Nombre de composantes : {len(composantes)}",
+                f"Composantes : {[sorted(c) for c in composantes]}",
+                "Chaque couleur représente une composante.",
             ],
-            "tab:orange": [
-                "D",
-                "E",
-            ],
-            "lightgray": [
-                "F",
-            ],
-        },
-        show=True,
-    )
-
-    titre(
-        "6. Cas particuliers"
-    )
-
-    vide = Graph()
-
-    print(
-        "Composantes d'un graphe vide :",
-        vide.connected_components(),
-    )
-
-    print(
-        "Densité d'un graphe vide :",
-        vide.density(),
-    )
-
-    seul = Graph()
-
-    seul.add_node(
-        "X"
-    )
-
-    print(
-        "Degré d'un sommet isolé :",
-        seul.degree("X"),
-    )
-
-    # =========================================================
-    # SPRINT 2 - ORIENTÉ
-    # =========================================================
-
-    titre(
-        "SPRINT 2 - ANALYSE D'UN GRAPHE ORIENTÉ"
+            layout="spring",
+            highlight={
+                "tab:blue": [
+                    "A",
+                    "B",
+                    "C",
+                ],
+                "tab:orange": [
+                    "D",
+                    "E",
+                ],
+                "lightgray": [
+                    "F",
+                ],
+            },
+        )
     )
 
     oriente = Graph(
@@ -381,571 +267,873 @@ def main():
         "E"
     )
 
-    titre(
-        "7. Structure du graphe orienté"
-    )
-
-    print(
-        "Liste d'adjacence :"
-    )
-
-    print(
-        oriente
-    )
-
-    print(
-        "Arêtes :",
-        oriente.edges(),
-    )
-
-    titre(
-        "8. Degrés entrants et sortants"
-    )
-
-    for sommet in oriente.adjacency:
-
-        entrant = oriente.degree(
-            sommet,
-            mode="in",
-        )
-
-        sortant = oriente.degree(
-            sommet,
-            mode="out",
-        )
-
-        total = oriente.degree(
-            sommet,
-            mode="total",
-        )
-
-        print(
-            f"{sommet} : "
-            f"entrant = {entrant}, "
-            f"sortant = {sortant}, "
-            f"total = {total}"
-        )
-
-    titre(
-        "9. Densité du graphe orienté"
-    )
-
-    n = len(
-        oriente.adjacency
-    )
-
-    m = len(
-        oriente.edges()
-    )
-
-    maximum = (
-        n * (n - 1)
-    )
-
-    print(
-        f"Sommets : {n}, "
-        f"arcs : {m}, "
-        f"maximum possible : {maximum}"
-    )
-
-    print(
-        f"Densité = {m}/{maximum} = "
-        f"{oriente.density():.2f} "
-        f"({oriente.density() * 100:.1f} %)"
-    )
-
-    titre(
-        "10. Matrice d'adjacence"
-    )
-
-    afficher_matrice(
-        oriente
-    )
-
-    print(
-        "Ligne : sommet de départ ; "
-        "colonne : sommet d'arrivée"
-    )
-
-    titre(
-        "11. Composantes faiblement connexes"
-    )
-
     faibles = (
         oriente.connected_components()
-    )
-
-    print(
-        "Composantes :",
-        [
-            sorted(c)
-            for c in faibles
-        ],
-    )
-
-    print(
-        "Nombre de composantes :",
-        len(faibles),
-    )
-
-    titre(
-        "12. Composantes fortement connexes"
     )
 
     fortes = (
         oriente.strongly_connected_components()
     )
 
-    print(
-        "Composantes :",
-        [
-            sorted(c)
-            for c in fortes
-        ],
-    )
-
-    print(
-        "Nombre de composantes :",
-        len(fortes),
-    )
-
-    titre(
-        "13. VISUALISATION FINALE DU GRAPHE ORIENTÉ"
-    )
-
-    print(
-        "Arcs : A -> B, B -> C, "
-        "C -> A, C -> D"
-    )
-
-    print(
-        "Sommet isolé : E"
-    )
-
-    print(
-        "Composantes fortes : "
-        "{A, B, C}, {D}, {E}"
-    )
-
-    print(
-        "\nLes couleurs distinguent "
-        "les composantes fortes."
-    )
-
-    draw_graph(
-        oriente,
-        layout="spring",
-        highlight={
-            "tab:blue": [
-                "A",
-                "B",
-                "C",
+    pages.append(
+        page(
+            2,
+            "Analyse d'un graphe orienté",
+            oriente,
+            [
+                f"Arcs : {oriente.edges()}",
+                f"Densité : {oriente.density():.2f}",
+                f"Composantes faibles : {[sorted(c) for c in faibles]}",
+                f"Composantes fortes : {[sorted(c) for c in fortes]}",
             ],
-            "tab:orange": [
-                "D",
-            ],
-            "lightgray": [
-                "E",
-            ],
-        },
-        show=True,
+            layout="spring",
+            highlight={
+                "tab:blue": [
+                    "A",
+                    "B",
+                    "C",
+                ],
+                "tab:orange": [
+                    "D",
+                ],
+                "lightgray": [
+                    "E",
+                ],
+            },
+        )
     )
 
     # =========================================================
-    # SPRINT 3
+    # SPRINT 3 - BFS / DFS / RANDOM WALK
     # =========================================================
 
-    titre(
-        "SPRINT 3 - GRAPH TRAVERSAL ALGORITHMS"
-    )
+    parcours = Graph()
 
-    graph3 = Graph()
-
-    graph3.add_edge(
+    parcours.add_edge(
         "A",
         "B",
     )
 
-    graph3.add_edge(
+    parcours.add_edge(
         "A",
         "C",
     )
 
-    graph3.add_edge(
+    parcours.add_edge(
         "B",
         "D",
     )
 
-    graph3.add_edge(
+    parcours.add_edge(
         "B",
         "E",
     )
 
-    print(
-        "Adjacency list:"
+    bfs = parcours.bfs(
+        "A"
     )
 
-    print(
-        graph3
+    dfs = parcours.dfs(
+        "A"
     )
 
-    titre(
-        "1. BREADTH-FIRST SEARCH (BFS)"
+    marche = parcours.random_walk(
+        "A",
+        5,
+        seed=42,
     )
 
-    print(
-        "BFS from A:",
-        graph3.bfs("A"),
+    pages.append(
+        page(
+            3,
+            "Parcours en largeur - BFS",
+            parcours,
+            [
+                "Sommet de départ : A",
+                f"Ordre : {' -> '.join(map(str, bfs))}",
+                "BFS explore le graphe niveau par niveau.",
+            ],
+            layout="spring",
+            visit_order=bfs,
+        )
     )
 
-    titre(
-        "2. DEPTH-FIRST SEARCH (DFS)"
+    pages.append(
+        page(
+            3,
+            "Parcours en profondeur - DFS",
+            parcours,
+            [
+                "Sommet de départ : A",
+                f"Ordre : {' -> '.join(map(str, dfs))}",
+                "DFS explore une branche en profondeur avant de revenir.",
+            ],
+            layout="spring",
+            visit_order=dfs,
+        )
     )
 
-    print(
-        "DFS from A:",
-        graph3.dfs("A"),
-    )
-
-    titre(
-        "3. RANDOM WALK"
-    )
-
-    print(
-        "Random walk from A:",
-        graph3.random_walk(
-            "A",
-            5,
-            seed=42,
-        ),
-    )
-
-    print(
-        "Same seed:",
-        graph3.random_walk(
-            "A",
-            5,
-            seed=42,
-        ),
-    )
-
-    titre(
-        "4. GRAPH VISUALIZATION"
-    )
-
-    draw_graph(
-        graph3,
-        layout="spring",
-        show=True,
+    pages.append(
+        page(
+            3,
+            "Marche aléatoire",
+            parcours,
+            [
+                "Départ : A",
+                "Nombre de pas : 5",
+                "Graine : 42",
+                f"Trajet : {' -> '.join(map(str, marche))}",
+            ],
+            layout="spring",
+            walk=marche,
+        )
     )
 
     # =========================================================
-    # SPRINT 4 - WEIGHTED GRAPHS / DIJKSTRA
+    # SPRINT 3 - BELLMAN-FORD
     # =========================================================
 
-    titre(
-        "SPRINT 4 - GRAPHES PONDÉRÉS ET PLUS COURT CHEMIN"
-    )
+    pondere = Graph()
 
-    g4 = Graph()
-
-    g4.add_edge(
+    pondere.add_edge(
         "A",
         "B",
         4,
     )
 
-    g4.add_edge(
+    pondere.add_edge(
         "A",
         "C",
         2,
     )
 
-    g4.add_edge(
+    pondere.add_edge(
         "C",
         "B",
         1,
     )
 
-    g4.add_edge(
+    pondere.add_edge(
         "B",
         "D",
         3,
     )
 
-    g4.add_edge(
+    pondere.add_edge(
         "C",
         "D",
         7,
     )
 
-    titre(
-        "1. POIDS DES ARÊTES"
-    )
-
-    print(
-        "Poids A-B :",
-        g4.get_edge_weight(
-            "A",
-            "B",
-        ),
-    )
-
-    print(
-        "Poids A-C :",
-        g4.get_edge_weight(
-            "A",
-            "C",
-        ),
-    )
-
-    print(
-        "Poids C-B :",
-        g4.get_edge_weight(
-            "C",
-            "B",
-        ),
-    )
-
-    print(
-        "\nPoids par défaut :"
-    )
-
-    g4.add_edge(
-        "D",
-        "E",
-    )
-
-    print(
-        "Poids D-E :",
-        g4.get_edge_weight(
-            "D",
-            "E",
-        ),
-    )
-
-    titre(
-        "2. PLUS COURT CHEMIN - DIJKSTRA"
-    )
-
-    path, distance = (
-        g4.shortest_path(
+    chemin, distance = (
+        pondere.shortest_path(
             "A",
             "D",
         )
     )
 
-    print(
-        "Chemin le plus court "
-        "de A à D :",
-        path,
+    pages.append(
+        page(
+            3,
+            "Bellman-Ford - plus court chemin",
+            pondere,
+            [
+                "Départ : A",
+                "Arrivée : D",
+                f"Chemin : {' -> '.join(map(str, chemin))}",
+                f"Distance totale : {distance}",
+                "Les nombres indiquent les poids des arêtes.",
+            ],
+            layout="spring",
+            show_weights=True,
+            highlight_edges=list(
+                zip(
+                    chemin,
+                    chemin[1:],
+                )
+            ),
+            total_distance=distance,
+        )
     )
 
-    print(
-        "Distance totale :",
-        distance,
-    )
-
-    titre(
-        "3. GRAPHE ORIENTÉ"
-    )
-
-    directed_graph = Graph(
+    negatif = Graph(
         directed=True
     )
 
-    directed_graph.add_edge(
+    negatif.add_edge(
         "A",
         "B",
-        2,
+        4,
     )
 
-    directed_graph.add_edge(
+    negatif.add_edge(
+        "A",
+        "C",
+        5,
+    )
+
+    negatif.add_edge(
         "B",
         "C",
+        -2,
+    )
+
+    negatif.add_edge(
+        "C",
+        "D",
         3,
     )
 
-    path, distance = (
-        directed_graph.shortest_path(
+    chemin_negatif, distance_negative = (
+        negatif.shortest_path(
             "A",
-            "C",
+            "D",
         )
     )
 
-    print(
-        "Chemin A -> C :",
-        path,
-    )
-
-    print(
-        "Distance :",
-        distance,
-    )
-
-    titre(
-        "4. CAS PARTICULIER : MÊME SOMMET"
-    )
-
-    path, distance = (
-        g4.shortest_path(
-            "A",
-            "A",
+    pages.append(
+        page(
+            3,
+            "Bellman-Ford - poids négatif",
+            negatif,
+            [
+                "Le graphe contient l'arête B -> C de poids -2.",
+                f"Chemin : {' -> '.join(map(str, chemin_negatif))}",
+                f"Distance totale : {distance_negative}",
+                "Bellman-Ford peut utiliser des poids négatifs.",
+            ],
+            layout="spring",
+            show_weights=True,
+            highlight_edges=list(
+                zip(
+                    chemin_negatif,
+                    chemin_negatif[1:],
+                )
+            ),
+            total_distance=distance_negative,
         )
     )
 
-    print(
-        "Chemin A -> A :",
-        path,
+    # =========================================================
+    # SPRINT 3 - COLORATION
+    # =========================================================
+
+    coloration = Graph()
+
+    coloration.add_edge(
+        "A",
+        "B",
     )
 
-    print(
-        "Distance :",
-        distance,
+    coloration.add_edge(
+        "B",
+        "C",
+    )
+
+    coloration.add_edge(
+        "C",
+        "A",
+    )
+
+    coloration.add_edge(
+        "C",
+        "D",
+    )
+
+    coloration.add_edge(
+        "E",
+        "F",
+    )
+
+    coloration.add_node(
+        "G"
+    )
+
+    couleurs = (
+        coloration.graph_coloring()
+    )
+
+    palette = [
+        "tab:blue",
+        "tab:orange",
+        "tab:green",
+        "tab:red",
+        "tab:purple",
+        "tab:brown",
+    ]
+
+    couleurs_visuelles = {
+        sommet: palette[
+            couleur
+            % len(palette)
+        ]
+        for sommet, couleur
+        in couleurs.items()
+    }
+
+    pages.append(
+        page(
+            3,
+            "Coloration des sommets",
+            coloration,
+            [
+                f"Coloration : {couleurs}",
+                f"Nombre de couleurs : {len(set(couleurs.values()))}",
+                "Deux sommets adjacents ont des couleurs différentes.",
+            ],
+            layout="spring",
+            node_color=couleurs_visuelles,
+        )
     )
 
     # =========================================================
-    # SPRINT 4 - SIGNED GRAPHS
+    # SPRINT 4 - GRAPHES SIGNÉS
     # =========================================================
 
-    titre(
-        "SPRINT 4 - GRAPHES SIGNÉS"
+    signed = Graph()
+
+    signed.add_edge(
+    "Alice",
+    "Bob",
+    weight=3,
+    sign="+",
+)
+
+    signed.add_edge(
+    "Alice",
+    "Charlie",
+    weight=5,
+    sign="-",
+)
+
+    signed.add_edge(
+    "Bob",
+    "Charlie",
+)
+
+    pages.append(
+    page(
+        4,
+        "Graphes signés",
+        signed,
+        [
+            "Un signe décrit la nature de la relation.",
+            "",
+            f"Alice - Bob : +  (poids = {signed.get_edge_weight('Alice', 'Bob')})",
+            f"Alice - Charlie : -  (poids = {signed.get_edge_weight('Alice', 'Charlie')})",
+            f"Bob - Charlie : +  (signe par défaut, poids = {signed.get_edge_weight('Bob', 'Charlie')})",
+            "",
+            "+ = relation positive",
+            "- = relation négative",
+            "",
+            "Le signe et le poids sont deux informations indépendantes.",
+        ],
+        layout="spring",
+        highlight={
+            "tab:green": [
+                "Bob",
+            ],
+            "tab:red": [
+                "Charlie",
+            ],
+            "tab:blue": [
+                "Alice",
+            ],
+        },
+    )
+)
+
+    # On modifie le signe Alice-Bob.
+    signed_modifie = Graph()
+
+    signed_modifie.add_edge(
+    "Alice",
+    "Bob",
+    weight=3,
+    sign="+",
+)
+
+    signed_modifie.add_edge(
+    "Alice",
+    "Charlie",
+    weight=5,
+    sign="-",
+)
+
+    signed_modifie.add_edge(
+    "Bob",
+    "Charlie",
+)
+
+    ancien_signe = signed_modifie.get_edge_sign(
+    "Alice",
+    "Bob",
+)
+
+    signed_modifie.set_edge_sign(
+    "Alice",
+    "Bob",
+    "-",
+)
+
+    nouveau_signe = signed_modifie.get_edge_sign(
+    "Alice",
+    "Bob",
+)
+
+    pages.append(
+    page(
+        4,
+        "Modification d'un signe",
+        signed_modifie,
+        [
+            "Modification de la relation Alice - Bob.",
+            "",
+            f"Avant : {ancien_signe}",
+            f"Après : {nouveau_signe}",
+            "",
+            f"Sens Alice -> Bob : {signed_modifie.get_edge_sign('Alice', 'Bob')}",
+            f"Sens Bob -> Alice : {signed_modifie.get_edge_sign('Bob', 'Alice')}",
+            "",
+            "Dans un graphe non orienté, le signe reste identique dans les deux sens.",
+            "",
+            f"Le poids reste {signed_modifie.get_edge_weight('Alice', 'Bob')} : modifier le signe ne modifie pas le poids.",
+        ],
+        layout="spring",
+        highlight={
+            "tab:blue": [
+                "Alice",
+                "Bob",
+            ],
+            "lightgray": [
+                "Charlie",
+            ],
+        },
+    )
+)
+
+    # =========================================================
+    # SPRINT 4 - GRAPHES HÉTÉROGÈNES
+    # =========================================================
+
+    hetero = Graph(
+        directed=True
     )
 
-    signed_graph = Graph()
+    hetero.add_node(
+        "Alice",
+        node_type="student",
+    )
 
-    signed_graph.add_edge(
+    hetero.add_node(
+        "Bob",
+        node_type="student",
+    )
+
+    hetero.add_node(
+        "Python",
+        node_type="course",
+    )
+
+    hetero.add_node(
+        "Virgile",
+        node_type="teacher",
+    )
+
+    hetero.add_edge(
+        "Alice",
+        "Python",
+        edge_type="follows",
+    )
+
+    hetero.add_edge(
+        "Bob",
+        "Python",
+        edge_type="follows",
+    )
+
+    hetero.add_edge(
+        "Virgile",
+        "Python",
+        edge_type="teaches",
+    )
+
+    hetero.add_edge(
         "Alice",
         "Bob",
         weight=3,
         sign="+",
+        edge_type="knows",
     )
 
-    signed_graph.add_edge(
+    couleurs_types = {
+        "Alice": "tab:blue",
+        "Bob": "tab:blue",
+        "Python": "tab:orange",
+        "Virgile": "tab:green",
+    }
+
+    pages.append(
+        page(
+            4,
+            "Graphe hétérogène - types de sommets",
+            hetero,
+            [
+                f"Alice : {hetero.get_node_type('Alice')}",
+                f"Bob : {hetero.get_node_type('Bob')}",
+                f"Python : {hetero.get_node_type('Python')}",
+                f"Virgile : {hetero.get_node_type('Virgile')}",
+                f"Étudiants : {hetero.nodes_by_type('student')}",
+                "Bleu = étudiant, orange = cours, vert = enseignant.",
+            ],
+            layout="spring",
+            node_color=couleurs_types,
+            show_weights=True,
+        )
+    )
+
+    pages.append(
+        page(
+            4,
+            "Graphe hétérogène - types de relations",
+            hetero,
+            [
+                f"Alice -> Python : {hetero.get_edge_type('Alice', 'Python')}",
+                f"Bob -> Python : {hetero.get_edge_type('Bob', 'Python')}",
+                f"Virgile -> Python : {hetero.get_edge_type('Virgile', 'Python')}",
+                f"Alice -> Bob : {hetero.get_edge_type('Alice', 'Bob')}",
+                f"Relations follows : {hetero.edges_by_type('follows')}",
+            ],
+            layout="spring",
+            node_color=couleurs_types,
+            show_weights=True,
+        )
+    )
+
+    # Modification des types
+    hetero.set_node_type(
         "Alice",
-        "Charlie",
-        weight=5,
-        sign="-",
+        "master_student",
     )
 
-    signed_graph.add_edge(
-        "Bob",
-        "Charlie",
-    )
-
-    titre(
-        "1. SIGNES DES ARÊTES"
-    )
-
-    print(
-        "Alice - Bob :",
-        signed_graph.get_edge_sign(
-            "Alice",
-            "Bob",
-        ),
-    )
-
-    print(
-        "Alice - Charlie :",
-        signed_graph.get_edge_sign(
-            "Alice",
-            "Charlie",
-        ),
-    )
-
-    print(
-        "Bob - Charlie "
-        "(signe par défaut) :",
-        signed_graph.get_edge_sign(
-            "Bob",
-            "Charlie",
-        ),
-    )
-
-    titre(
-        "2. SIGNE ET POIDS SONT INDÉPENDANTS"
-    )
-
-    print(
-        "Poids Alice-Charlie :",
-        signed_graph.get_edge_weight(
-            "Alice",
-            "Charlie",
-        ),
-    )
-
-    print(
-        "Signe Alice-Charlie :",
-        signed_graph.get_edge_sign(
-            "Alice",
-            "Charlie",
-        ),
-    )
-
-    titre(
-        "3. MODIFICATION D'UN SIGNE"
-    )
-
-    print(
-        "Avant modification :",
-        signed_graph.get_edge_sign(
-            "Alice",
-            "Bob",
-        ),
-    )
-
-    signed_graph.set_edge_sign(
+    hetero.set_edge_type(
         "Alice",
         "Bob",
-        "-",
+        "friend",
+    )
+
+    pages.append(
+        page(
+            4,
+            "Modification des types",
+            hetero,
+            [
+                f"Nouveau type de Alice : {hetero.get_node_type('Alice')}",
+                f"Nouveau type Alice -> Bob : {hetero.get_edge_type('Alice', 'Bob')}",
+                f"Poids Alice -> Bob : {hetero.get_edge_weight('Alice', 'Bob')}",
+                f"Signe Alice -> Bob : {hetero.get_edge_sign('Alice', 'Bob')}",
+                "Le type, le poids et le signe sont indépendants.",
+            ],
+            layout="spring",
+            node_color=couleurs_types,
+            show_weights=True,
+        )
+    )
+
+    return pages
+
+
+def lancer_diaporama(
+    pages,
+):
+    """Afficher les pages dans une seule fenêtre."""
+
+    if not pages:
+        return
+
+    fig = plt.figure(
+        figsize=(
+            14,
+            8.5,
+        ),
+        facecolor="#f8fafc",
+    )
+
+    if (
+        getattr(
+            fig.canvas,
+            "manager",
+            None,
+        )
+        is not None
+    ):
+        fig.canvas.manager.set_window_title(
+            "ShapeIt - Démonstration"
+        )
+
+    graph_ax = fig.add_axes(
+        [
+            0.045,
+            0.18,
+            0.46,
+            0.70,
+        ]
+    )
+
+    explanation_ax = fig.add_axes(
+        [
+            0.535,
+            0.18,
+            0.425,
+            0.70,
+        ]
+    )
+
+    previous_ax = fig.add_axes(
+        [
+            0.32,
+            0.04,
+            0.15,
+            0.065,
+        ]
+    )
+
+    next_ax = fig.add_axes(
+        [
+            0.53,
+            0.04,
+            0.15,
+            0.065,
+        ]
+    )
+
+    previous_button = Button(
+        previous_ax,
+        "◀ Précédent",
+    )
+
+    next_button = Button(
+        next_ax,
+        "Suivant ▶",
+    )
+
+    state = {
+        "index": 0
+    }
+
+    def nettoyer_panneau(
+        ax,
+    ):
+        ax.clear()
+
+        ax.set_facecolor(
+            "#ffffff"
+        )
+
+        ax.set_xlim(
+            0,
+            1,
+        )
+
+        ax.set_ylim(
+            0,
+            1,
+        )
+
+        ax.set_xticks(
+            []
+        )
+
+        ax.set_yticks(
+            []
+        )
+
+    def afficher_texte(
+        item,
+    ):
+        nettoyer_panneau(
+            explanation_ax
+        )
+
+        explanation_ax.text(
+            0.06,
+            0.94,
+            f"SPRINT {item['sprint']}",
+            fontsize=11,
+            fontweight="bold",
+            color="#1d4ed8",
+            va="top",
+        )
+
+        explanation_ax.text(
+            0.06,
+            0.86,
+            item["titre"],
+            fontsize=15,
+            fontweight="bold",
+            color="#0f172a",
+            va="top",
+        )
+
+        y = 0.73
+
+        for resultat in (
+            item["resultats"]
+        ):
+            lignes = textwrap.wrap(
+                str(resultat),
+                width=48,
+                break_long_words=False,
+                break_on_hyphens=False,
+            )
+
+            for ligne in lignes:
+                explanation_ax.text(
+                    0.06,
+                    y,
+                    ligne,
+                    fontsize=10,
+                    color="#334155",
+                    va="top",
+                )
+
+                y -= 0.047
+
+            y -= 0.025
+
+    def afficher():
+        index = state[
+            "index"
+        ]
+
+        item = pages[
+            index
+        ]
+
+        graph_ax.clear()
+
+        graph_ax.set_xlim(
+            -1.8,
+            1.8,
+        )
+
+        graph_ax.set_ylim(
+            -1.5,
+            1.5,
+        )
+
+        graph_ax.set_facecolor(
+            "#f8fafc"
+        )
+
+        draw_graph(
+            item["graphe"],
+            ax=graph_ax,
+            show=False,
+            **item["options"],
+        )
+
+        afficher_texte(
+            item
+        )
+
+        fig.suptitle(
+            (
+                "ShapeIt - Démonstration"
+                f"   •   {index + 1} / {len(pages)}"
+            ),
+            fontsize=16,
+            fontweight="bold",
+            color="#0f172a",
+            y=0.97,
+        )
+
+        fig.canvas.draw_idle()
+
+    def previous(
+        _event,
+    ):
+        if state["index"] > 0:
+            state[
+                "index"
+            ] -= 1
+
+            afficher()
+
+    def following(
+        _event,
+    ):
+        if (
+            state["index"]
+            < len(pages) - 1
+        ):
+            state[
+                "index"
+            ] += 1
+
+            afficher()
+
+    def keyboard(
+        event,
+    ):
+        if event.key in (
+            "right",
+            "space",
+            "pagedown",
+        ):
+            following(
+                event
+            )
+
+        elif event.key in (
+            "left",
+            "pageup",
+        ):
+            previous(
+                event
+            )
+
+    previous_button.on_clicked(
+        previous
+    )
+
+    next_button.on_clicked(
+        following
+    )
+
+    fig.canvas.mpl_connect(
+        "key_press_event",
+        keyboard,
+    )
+
+    # Garde les références vivantes.
+    fig._shapeit_ui = (
+        previous_button,
+        next_button,
+        previous,
+        following,
+        afficher,
+    )
+
+    afficher()
+
+    plt.show()
+
+
+def main():
+    pages = construire_pages()
+
+    print(
+        f"{len(pages)} démonstrations disponibles."
     )
 
     print(
-        "Après modification :",
-        signed_graph.get_edge_sign(
-            "Alice",
-            "Bob",
-        ),
+        "Utilise Précédent / Suivant "
+        "ou les flèches du clavier."
     )
 
-    print(
-        "Sens inverse dans le "
-        "graphe non orienté :",
-        signed_graph.get_edge_sign(
-            "Bob",
-            "Alice",
-        ),
-    )
-
-    titre(
-        "4. GRAPHE SIGNÉ ORIENTÉ"
-    )
-
-    signed_directed = Graph(
-        directed=True
-    )
-
-    signed_directed.add_edge(
-        "A",
-        "B",
-        weight=2,
-        sign="-",
-    )
-
-    print(
-        "Signe A -> B :",
-        signed_directed.get_edge_sign(
-            "A",
-            "B",
-        ),
-    )
-
-    print(
-        "Arête B -> A présente :",
-        signed_directed.has_edge(
-            "B",
-            "A",
-        ),
+    lancer_diaporama(
+        pages
     )
 
 

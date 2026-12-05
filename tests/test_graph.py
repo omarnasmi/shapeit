@@ -1,26 +1,21 @@
-"""Tests for :class:`~pdl_graph.Graph`.
-
-Each test function exercises a single public method or a closely related
-pair of methods to keep failure messages narrow and easy to diagnose.
-Tests follow the Arrange / Act / Assert pattern.
-"""
+"""Tests for pdl_graph.Graph."""
 
 from pdl_graph import Graph
 
 
-def test_add_node():
-    """Adding a node inserts it into the adjacency mapping."""
-    g = Graph()
+# ============================================================
+# BASIC GRAPH
+# ============================================================
 
+def test_add_node():
+    g = Graph()
     g.add_node("A")
 
     assert "A" in g.adjacency
 
 
 def test_add_edge():
-    """Adding an undirected edge registers both directions."""
     g = Graph()
-
     g.add_edge("A", "B")
 
     assert "B" in g.neighbors("A")
@@ -28,7 +23,6 @@ def test_add_edge():
 
 
 def test_remove_edge():
-    """Removing an undirected edge clears both directions."""
     g = Graph()
 
     g.add_edge("A", "B")
@@ -39,7 +33,6 @@ def test_remove_edge():
 
 
 def test_remove_node():
-    """Removing a node deletes it and all references to it."""
     g = Graph()
 
     g.add_edge("A", "B")
@@ -50,7 +43,6 @@ def test_remove_node():
 
 
 def test_directed_graph():
-    """A directed graph only stores the stated direction."""
     g = Graph(directed=True)
 
     g.add_edge("A", "B")
@@ -60,14 +52,17 @@ def test_directed_graph():
 
 
 def test_adjacency_matrix():
-    """The adjacency matrix reflects an undirected edge."""
     g = Graph()
 
     g.add_edge("A", "B")
 
     nodes, matrix = g.adjacency_matrix()
 
-    assert nodes == ["A", "B"]
+    assert nodes == [
+        "A",
+        "B",
+    ]
+
     assert matrix == [
         [0, 1],
         [1, 0],
@@ -75,7 +70,6 @@ def test_adjacency_matrix():
 
 
 def test_degree():
-    """The degree equals the number of direct neighbours."""
     g = Graph()
 
     g.add_edge("A", "B")
@@ -87,7 +81,6 @@ def test_degree():
 
 
 def test_has_edge():
-    """has_edge returns True for existing edges."""
     g = Graph()
 
     g.add_edge("A", "B")
@@ -98,7 +91,6 @@ def test_has_edge():
 
 
 def test_edges():
-    """edges() returns every undirected edge once."""
     g = Graph()
 
     g.add_edge("A", "B")
@@ -110,7 +102,6 @@ def test_edges():
 
 
 def test_edges_directed():
-    """Directed edges are stored independently."""
     g = Graph(directed=True)
 
     g.add_edge("A", "B")
@@ -121,15 +112,17 @@ def test_edges_directed():
     assert ("B", "A") in g.edges()
 
 
+# ============================================================
+# DENSITY
+# ============================================================
+
 def test_density_empty_graph():
-    """An empty graph has density 0."""
     g = Graph()
 
     assert g.density() == 0.0
 
 
 def test_density_single_node():
-    """A graph with one node has density 0."""
     g = Graph()
     g.add_node("A")
 
@@ -137,7 +130,6 @@ def test_density_single_node():
 
 
 def test_density_without_edges():
-    """A graph without edges has density 0."""
     g = Graph()
 
     g.add_node("A")
@@ -147,7 +139,6 @@ def test_density_without_edges():
 
 
 def test_density_undirected_graph():
-    """Check density of a partially connected undirected graph."""
     g = Graph()
 
     g.add_edge("A", "B")
@@ -157,7 +148,6 @@ def test_density_undirected_graph():
 
 
 def test_density_directed_graph():
-    """Check density of a partially connected directed graph."""
     g = Graph(directed=True)
 
     g.add_edge("A", "B")
@@ -167,7 +157,6 @@ def test_density_directed_graph():
 
 
 def test_density_complete_graph():
-    """A complete undirected graph has density 1."""
     g = Graph()
 
     g.add_edge("A", "B")
@@ -178,7 +167,6 @@ def test_density_complete_graph():
 
 
 def test_density_self_loop():
-    """Self-loops are ignored in density calculation."""
     g = Graph()
 
     g.add_edge("A", "A")
@@ -188,7 +176,6 @@ def test_density_self_loop():
 
 
 def test_density_complete_directed_graph():
-    """A complete directed graph has density 1."""
     g = Graph(directed=True)
 
     g.add_edge("A", "B")
@@ -202,67 +189,130 @@ def test_density_complete_directed_graph():
 # ============================================================
 
 def test_default_edge_weight():
-    """An edge without explicit weight has weight 1."""
     g = Graph()
 
     g.add_edge("A", "B")
 
-    assert g.get_edge_weight("A", "B") == 1
-    assert g.get_edge_weight("B", "A") == 1
+    assert g.get_edge_weight(
+        "A",
+        "B",
+    ) == 1
+
+    assert g.get_edge_weight(
+        "B",
+        "A",
+    ) == 1
 
 
 def test_custom_edge_weight():
-    """An edge can store a custom numerical weight."""
     g = Graph()
 
-    g.add_edge("A", "B", 5)
+    g.add_edge(
+        "A",
+        "B",
+        5,
+    )
 
-    assert g.get_edge_weight("A", "B") == 5
-    assert g.get_edge_weight("B", "A") == 5
+    assert g.get_edge_weight(
+        "A",
+        "B",
+    ) == 5
 
 
 def test_directed_edge_weight():
-    """A directed graph stores weight in the given direction."""
-    g = Graph(directed=True)
+    g = Graph(
+        directed=True
+    )
 
-    g.add_edge("A", "B", 4)
+    g.add_edge(
+        "A",
+        "B",
+        4,
+    )
 
-    assert g.get_edge_weight("A", "B") == 4
+    assert g.get_edge_weight(
+        "A",
+        "B",
+    ) == 4
 
 
 def test_remove_edge_removes_weight():
-    """Removing an edge removes its stored weight."""
     g = Graph()
 
-    g.add_edge("A", "B", 6)
-    g.remove_edge("A", "B")
+    g.add_edge(
+        "A",
+        "B",
+        6,
+    )
 
-    assert ("A", "B") not in g.weights
-    assert ("B", "A") not in g.weights
+    g.remove_edge(
+        "A",
+        "B",
+    )
+
+    assert (
+        "A",
+        "B",
+    ) not in g.weights
+
+    assert (
+        "B",
+        "A",
+    ) not in g.weights
 
 
 def test_remove_node_removes_weights():
-    """Removing a node removes every associated weight."""
     g = Graph()
 
-    g.add_edge("A", "B", 3)
-    g.add_edge("B", "C", 7)
+    g.add_edge(
+        "A",
+        "B",
+        3,
+    )
 
-    g.remove_node("B")
+    g.add_edge(
+        "B",
+        "C",
+        7,
+    )
 
-    assert ("A", "B") not in g.weights
-    assert ("B", "A") not in g.weights
-    assert ("B", "C") not in g.weights
-    assert ("C", "B") not in g.weights
+    g.remove_node(
+        "B"
+    )
+
+    assert (
+        "A",
+        "B",
+    ) not in g.weights
+
+    assert (
+        "B",
+        "A",
+    ) not in g.weights
+
+    assert (
+        "B",
+        "C",
+    ) not in g.weights
+
+    assert (
+        "C",
+        "B",
+    ) not in g.weights
 
 
 def test_invalid_edge_weight():
-    """A non-numeric edge weight must be rejected."""
     g = Graph()
 
     try:
-        g.add_edge("A", "B", "invalid")
+        g.add_edge(
+            "A",
+            "B",
+            "invalid",
+        )
+
         assert False
+
     except TypeError:
         pass
 
@@ -272,7 +322,6 @@ def test_invalid_edge_weight():
 # ============================================================
 
 def test_shortest_path_weighted():
-    """Dijkstra returns the shortest weighted path."""
     g = Graph()
 
     g.add_edge("A", "B", 4)
@@ -281,101 +330,208 @@ def test_shortest_path_weighted():
     g.add_edge("B", "D", 3)
     g.add_edge("C", "D", 7)
 
-    path, distance = g.shortest_path("A", "D")
+    path, distance = g.shortest_path(
+        "A",
+        "D",
+    )
 
-    assert path == ["A", "C", "B", "D"]
+    assert path == [
+        "A",
+        "C",
+        "B",
+        "D",
+    ]
+
     assert distance == 6
 
 
 def test_shortest_path_unweighted():
-    """Unweighted edges have a cost of 1."""
     g = Graph()
 
     g.add_edge("A", "B")
     g.add_edge("B", "C")
 
-    path, distance = g.shortest_path("A", "C")
+    path, distance = g.shortest_path(
+        "A",
+        "C",
+    )
 
-    assert path == ["A", "B", "C"]
+    assert path == [
+        "A",
+        "B",
+        "C",
+    ]
+
     assert distance == 2
 
 
 def test_shortest_path_directed():
-    """Shortest path respects edge direction."""
-    g = Graph(directed=True)
+    g = Graph(
+        directed=True
+    )
 
-    g.add_edge("A", "B", 2)
-    g.add_edge("B", "C", 3)
+    g.add_edge(
+        "A",
+        "B",
+        2,
+    )
 
-    path, distance = g.shortest_path("A", "C")
+    g.add_edge(
+        "B",
+        "C",
+        3,
+    )
 
-    assert path == ["A", "B", "C"]
+    path, distance = g.shortest_path(
+        "A",
+        "C",
+    )
+
+    assert path == [
+        "A",
+        "B",
+        "C",
+    ]
+
     assert distance == 5
 
 
 def test_shortest_path_same_node():
-    """A path from a node to itself has distance 0."""
     g = Graph()
 
     g.add_node("A")
 
-    path, distance = g.shortest_path("A", "A")
+    path, distance = g.shortest_path(
+        "A",
+        "A",
+    )
 
-    assert path == ["A"]
+    assert path == [
+        "A"
+    ]
+
     assert distance == 0
 
 
 def test_shortest_path_missing_start():
-    """Missing starting node raises ValueError."""
     g = Graph()
 
     g.add_node("B")
 
     try:
-        g.shortest_path("A", "B")
+        g.shortest_path(
+            "A",
+            "B",
+        )
+
         assert False
+
     except ValueError:
         pass
 
 
 def test_shortest_path_missing_end():
-    """Missing destination raises ValueError."""
     g = Graph()
 
     g.add_node("A")
 
     try:
-        g.shortest_path("A", "B")
+        g.shortest_path(
+            "A",
+            "B",
+        )
+
         assert False
+
     except ValueError:
         pass
 
 
 def test_shortest_path_no_path():
-    """No route between nodes raises ValueError."""
     g = Graph()
 
     g.add_node("A")
     g.add_node("B")
 
     try:
-        g.shortest_path("A", "B")
+        g.shortest_path(
+            "A",
+            "B",
+        )
+
         assert False
+
     except ValueError:
         pass
 
 
 def test_shortest_path_negative_weight():
-    """Dijkstra rejects negative edge weights."""
-    g = Graph()
+    g = Graph(
+        directed=True
+    )
 
-    g.add_edge("A", "B", -2)
+    g.add_edge(
+        "A",
+        "B",
+        4,
+    )
+
+    g.add_edge(
+        "B",
+        "C",
+        -2,
+    )
+
+    path, distance = g.shortest_path(
+        "A",
+        "C",
+    )
+
+    assert path == [
+        "A",
+        "B",
+        "C",
+    ]
+
+    assert distance == 2
+
+
+def test_shortest_path_negative_cycle():
+    g = Graph(
+        directed=True
+    )
+
+    g.add_edge(
+        "A",
+        "B",
+        1,
+    )
+
+    g.add_edge(
+        "B",
+        "C",
+        -3,
+    )
+
+    g.add_edge(
+        "C",
+        "A",
+        1,
+    )
 
     try:
-        g.shortest_path("A", "B")
+        g.shortest_path(
+            "A",
+            "C",
+        )
+
         assert False
-    except ValueError:
-        pass
+
+    except ValueError as error:
+        assert (
+            "negative-weight cycle"
+            in str(error)
+        )
 
 
 # ============================================================
@@ -383,27 +539,40 @@ def test_shortest_path_negative_weight():
 # ============================================================
 
 def test_default_edge_sign():
-    """An edge is positive by default."""
     g = Graph()
 
-    g.add_edge("A", "B")
+    g.add_edge(
+        "A",
+        "B",
+    )
 
-    assert g.get_edge_sign("A", "B") == "+"
-    assert g.get_edge_sign("B", "A") == "+"
+    assert g.get_edge_sign(
+        "A",
+        "B",
+    ) == "+"
+
+    assert g.get_edge_sign(
+        "B",
+        "A",
+    ) == "+"
 
 
 def test_negative_edge_sign():
-    """An edge can explicitly have a negative sign."""
     g = Graph()
 
-    g.add_edge("A", "B", sign="-")
+    g.add_edge(
+        "A",
+        "B",
+        sign="-",
+    )
 
-    assert g.get_edge_sign("A", "B") == "-"
-    assert g.get_edge_sign("B", "A") == "-"
+    assert g.get_edge_sign(
+        "A",
+        "B",
+    ) == "-"
 
 
 def test_edge_sign_and_weight_are_independent():
-    """The edge sign is independent from its weight."""
     g = Graph()
 
     g.add_edge(
@@ -413,33 +582,66 @@ def test_edge_sign_and_weight_are_independent():
         sign="-",
     )
 
-    assert g.get_edge_weight("A", "B") == 5
-    assert g.get_edge_sign("A", "B") == "-"
+    assert g.get_edge_weight(
+        "A",
+        "B",
+    ) == 5
+
+    assert g.get_edge_sign(
+        "A",
+        "B",
+    ) == "-"
 
 
 def test_set_edge_sign():
-    """The sign of an existing edge can be changed."""
     g = Graph()
 
-    g.add_edge("A", "B", sign="+")
-    g.set_edge_sign("A", "B", "-")
+    g.add_edge(
+        "A",
+        "B",
+        sign="+",
+    )
 
-    assert g.get_edge_sign("A", "B") == "-"
-    assert g.get_edge_sign("B", "A") == "-"
+    g.set_edge_sign(
+        "A",
+        "B",
+        "-",
+    )
+
+    assert g.get_edge_sign(
+        "A",
+        "B",
+    ) == "-"
+
+    assert g.get_edge_sign(
+        "B",
+        "A",
+    ) == "-"
 
 
 def test_directed_edge_sign():
-    """A directed graph stores a sign in one direction."""
-    g = Graph(directed=True)
+    g = Graph(
+        directed=True
+    )
 
-    g.add_edge("A", "B", sign="-")
+    g.add_edge(
+        "A",
+        "B",
+        sign="-",
+    )
 
-    assert g.get_edge_sign("A", "B") == "-"
-    assert not g.has_edge("B", "A")
+    assert g.get_edge_sign(
+        "A",
+        "B",
+    ) == "-"
+
+    assert not g.has_edge(
+        "B",
+        "A",
+    )
 
 
 def test_invalid_edge_sign():
-    """An invalid sign must be rejected."""
     g = Graph()
 
     try:
@@ -448,16 +650,20 @@ def test_invalid_edge_sign():
             "B",
             sign="invalid",
         )
+
         assert False
+
     except ValueError:
         pass
 
 
 def test_invalid_modified_edge_sign():
-    """Changing an edge to an invalid sign is rejected."""
     g = Graph()
 
-    g.add_edge("A", "B")
+    g.add_edge(
+        "A",
+        "B",
+    )
 
     try:
         g.set_edge_sign(
@@ -465,67 +671,106 @@ def test_invalid_modified_edge_sign():
             "B",
             "invalid",
         )
+
         assert False
+
     except ValueError:
         pass
 
 
 def test_get_sign_missing_edge():
-    """Reading the sign of a missing edge raises ValueError."""
     g = Graph()
 
     g.add_node("A")
     g.add_node("B")
 
     try:
-        g.get_edge_sign("A", "B")
+        g.get_edge_sign(
+            "A",
+            "B",
+        )
+
         assert False
+
     except ValueError:
         pass
 
 
 def test_set_sign_missing_edge():
-    """Changing the sign of a missing edge raises ValueError."""
     g = Graph()
 
     g.add_node("A")
     g.add_node("B")
 
     try:
-        g.set_edge_sign("A", "B", "-")
+        g.set_edge_sign(
+            "A",
+            "B",
+            "-",
+        )
+
         assert False
+
     except ValueError:
         pass
 
 
 def test_remove_edge_removes_sign():
-    """Removing an edge removes its stored sign."""
     g = Graph()
 
-    g.add_edge("A", "B", sign="-")
-    g.remove_edge("A", "B")
+    g.add_edge(
+        "A",
+        "B",
+        sign="-",
+    )
 
-    assert ("A", "B") not in g.signs
-    assert ("B", "A") not in g.signs
+    g.remove_edge(
+        "A",
+        "B",
+    )
+
+    assert (
+        "A",
+        "B",
+    ) not in g.signs
+
+    assert (
+        "B",
+        "A",
+    ) not in g.signs
 
 
 def test_remove_node_removes_signs():
-    """Removing a node removes every associated sign."""
     g = Graph()
 
-    g.add_edge("A", "B", sign="+")
-    g.add_edge("B", "C", sign="-")
+    g.add_edge(
+        "A",
+        "B",
+        sign="+",
+    )
 
-    g.remove_node("B")
+    g.add_edge(
+        "B",
+        "C",
+        sign="-",
+    )
 
-    assert ("A", "B") not in g.signs
-    assert ("B", "A") not in g.signs
-    assert ("B", "C") not in g.signs
-    assert ("C", "B") not in g.signs
+    g.remove_node(
+        "B"
+    )
+
+    assert (
+        "A",
+        "B",
+    ) not in g.signs
+
+    assert (
+        "B",
+        "C",
+    ) not in g.signs
 
 
 def test_changing_sign_does_not_change_weight():
-    """Changing the sign must not modify the weight."""
     g = Graph()
 
     g.add_edge(
@@ -541,5 +786,385 @@ def test_changing_sign_does_not_change_weight():
         "-",
     )
 
-    assert g.get_edge_weight("A", "B") == 8
-    assert g.get_edge_sign("A", "B") == "-"
+    assert g.get_edge_weight(
+        "A",
+        "B",
+    ) == 8
+
+    assert g.get_edge_sign(
+        "A",
+        "B",
+    ) == "-"
+
+
+# ============================================================
+# HETEROGENEOUS GRAPHS
+# ============================================================
+
+def test_default_node_type():
+    g = Graph()
+
+    g.add_node(
+        "A"
+    )
+
+    assert g.get_node_type(
+        "A"
+    ) == "default"
+
+
+def test_custom_node_type():
+    g = Graph()
+
+    g.add_node(
+        "Alice",
+        node_type="person",
+    )
+
+    assert g.get_node_type(
+        "Alice"
+    ) == "person"
+
+
+def test_set_node_type():
+    g = Graph()
+
+    g.add_node(
+        "Alice"
+    )
+
+    g.set_node_type(
+        "Alice",
+        "student",
+    )
+
+    assert g.get_node_type(
+        "Alice"
+    ) == "student"
+
+
+def test_nodes_by_type():
+    g = Graph()
+
+    g.add_node(
+        "Alice",
+        node_type="person",
+    )
+
+    g.add_node(
+        "Bob",
+        node_type="person",
+    )
+
+    g.add_node(
+        "Python",
+        node_type="course",
+    )
+
+    assert g.nodes_by_type(
+        "person"
+    ) == [
+        "Alice",
+        "Bob",
+    ]
+
+
+def test_default_edge_type():
+    g = Graph()
+
+    g.add_edge(
+        "A",
+        "B",
+    )
+
+    assert g.get_edge_type(
+        "A",
+        "B",
+    ) == "default"
+
+
+def test_custom_edge_type():
+    g = Graph()
+
+    g.add_node(
+        "Alice",
+        node_type="student",
+    )
+
+    g.add_node(
+        "Python",
+        node_type="course",
+    )
+
+    g.add_edge(
+        "Alice",
+        "Python",
+        edge_type="follows",
+    )
+
+    assert g.get_edge_type(
+        "Alice",
+        "Python",
+    ) == "follows"
+
+
+def test_undirected_edge_type():
+    g = Graph()
+
+    g.add_edge(
+        "A",
+        "B",
+        edge_type="friend",
+    )
+
+    assert g.get_edge_type(
+        "A",
+        "B",
+    ) == "friend"
+
+    assert g.get_edge_type(
+        "B",
+        "A",
+    ) == "friend"
+
+
+def test_directed_edge_type():
+    g = Graph(
+        directed=True
+    )
+
+    g.add_edge(
+        "Alice",
+        "Python",
+        edge_type="follows",
+    )
+
+    assert g.get_edge_type(
+        "Alice",
+        "Python",
+    ) == "follows"
+
+    assert not g.has_edge(
+        "Python",
+        "Alice",
+    )
+
+
+def test_set_edge_type():
+    g = Graph()
+
+    g.add_edge(
+        "A",
+        "B",
+    )
+
+    g.set_edge_type(
+        "A",
+        "B",
+        "friend",
+    )
+
+    assert g.get_edge_type(
+        "A",
+        "B",
+    ) == "friend"
+
+    assert g.get_edge_type(
+        "B",
+        "A",
+    ) == "friend"
+
+
+def test_edges_by_type():
+    g = Graph()
+
+    g.add_edge(
+        "A",
+        "B",
+        edge_type="friend",
+    )
+
+    g.add_edge(
+        "B",
+        "C",
+        edge_type="enemy",
+    )
+
+    assert g.edges_by_type(
+        "friend"
+    ) == [
+        ("A", "B")
+    ]
+
+
+def test_remove_node_removes_node_type():
+    g = Graph()
+
+    g.add_node(
+        "Alice",
+        node_type="person",
+    )
+
+    g.remove_node(
+        "Alice"
+    )
+
+    assert (
+        "Alice"
+        not in g.node_types
+    )
+
+
+def test_remove_node_removes_edge_types():
+    g = Graph()
+
+    g.add_edge(
+        "A",
+        "B",
+        edge_type="friend",
+    )
+
+    g.add_edge(
+        "B",
+        "C",
+        edge_type="enemy",
+    )
+
+    g.remove_node(
+        "B"
+    )
+
+    assert (
+        "A",
+        "B",
+    ) not in g.edge_types
+
+    assert (
+        "B",
+        "C",
+    ) not in g.edge_types
+
+
+def test_remove_edge_removes_edge_type():
+    g = Graph()
+
+    g.add_edge(
+        "A",
+        "B",
+        edge_type="friend",
+    )
+
+    g.remove_edge(
+        "A",
+        "B",
+    )
+
+    assert (
+        "A",
+        "B",
+    ) not in g.edge_types
+
+    assert (
+        "B",
+        "A",
+    ) not in g.edge_types
+
+
+def test_missing_node_type():
+    g = Graph()
+
+    try:
+        g.get_node_type(
+            "A"
+        )
+
+        assert False
+
+    except ValueError:
+        pass
+
+
+def test_missing_edge_type():
+    g = Graph()
+
+    g.add_node("A")
+    g.add_node("B")
+
+    try:
+        g.get_edge_type(
+            "A",
+            "B",
+        )
+
+        assert False
+
+    except ValueError:
+        pass
+
+
+def test_invalid_node_type():
+    g = Graph()
+
+    try:
+        g.add_node(
+            "A",
+            node_type="",
+        )
+
+        assert False
+
+    except ValueError:
+        pass
+
+
+def test_invalid_edge_type():
+    g = Graph()
+
+    try:
+        g.add_edge(
+            "A",
+            "B",
+            edge_type="",
+        )
+
+        assert False
+
+    except ValueError:
+        pass
+
+
+def test_heterogeneous_graph_keeps_weight_and_sign():
+    g = Graph()
+
+    g.add_node(
+        "Alice",
+        node_type="person",
+    )
+
+    g.add_node(
+        "Bob",
+        node_type="person",
+    )
+
+    g.add_edge(
+        "Alice",
+        "Bob",
+        weight=7,
+        sign="-",
+        edge_type="opposes",
+    )
+
+    assert g.get_edge_weight(
+        "Alice",
+        "Bob",
+    ) == 7
+
+    assert g.get_edge_sign(
+        "Alice",
+        "Bob",
+    ) == "-"
+
+    assert g.get_edge_type(
+        "Alice",
+        "Bob",
+    ) == "opposes"

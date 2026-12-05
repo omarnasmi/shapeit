@@ -1,89 +1,95 @@
 """Core graph data structure for :mod:`pdl_graph`.
 
-This module exposes the :class:`Graph` class, an adjacency-list
-implementation that supports both directed and undirected graphs.
+This module exposes the :class:`Graph` class.
 
-Nodes can be any hashable Python object (strings, integers, ...).
-
-Typical usage
--------------
->>> from pdl_graph.graph import Graph
->>> g = Graph()
->>> g.add_edge("A", "B")
->>> g.add_edge("A", "C")
->>> g.neighbors("A")
-['B', 'C']
->>> g.degree("A")
-2
+The graph implementation supports:
+- directed and undirected graphs;
+- weighted edges;
+- signed edges;
+- heterogeneous node and edge types;
+- BFS and DFS;
+- random walks;
+- shortest paths with Bellman-Ford;
+- graph coloring;
+- connected components.
 """
 
 from __future__ import annotations
 
-import heapq
 import random
 from collections import deque
-from itertools import count
 
 
 class Graph:
-    """Adjacency-list graph supporting directed and undirected modes.
-
-    The graph is stored as a dictionary mapping each node to the ordered
-    list of its neighbours.
-
-    Attributes:
-        directed (bool): True if the graph is directed.
-        adjacency (dict): Mapping from each node to its neighbours.
-        weights (dict): Mapping from an edge to its numerical weight.
-        signs (dict): Mapping from an edge to its sign ("+" or "-").
-    """
+    """Adjacency-list graph implementation."""
 
     def __init__(self, directed: bool = False) -> None:
-        """Initialise an empty graph.
-
-        Args:
-            directed: When True, edges are one-way.
-                Defaults to False.
-        """
+        """Initialise an empty graph."""
         self.directed = directed
-        self.adjacency: dict[object, list[object]] = {}
 
-        # Edge weights are stored separately so that the existing
-        # adjacency-list representation remains compatible.
+        self.adjacency: dict[
+            object,
+            list[object],
+        ] = {}
+
         self.weights: dict[
             tuple[object, object],
             int | float,
         ] = {}
 
-        # Edge signs are stored separately from weights.
-        # An edge is positive by default.
         self.signs: dict[
             tuple[object, object],
             str,
         ] = {}
 
-    # ------------------------------------------------------------------
-    # Node operations
-    # ------------------------------------------------------------------
+        self.node_types: dict[
+            object,
+            str,
+        ] = {}
 
-    def add_node(self, node: object) -> None:
+        self.edge_types: dict[
+            tuple[object, object],
+            str,
+        ] = {}
+
+    # =========================================================
+    # NODE OPERATIONS
+    # =========================================================
+
+    def add_node(
+        self,
+        node: object,
+        node_type: str = "default",
+    ) -> None:
         """Add a node if it does not already exist."""
+        self._validate_type(
+            node_type,
+            "node type",
+        )
+
         if node not in self.adjacency:
             self.adjacency[node] = []
+            self.node_types[node] = node_type
 
-    def remove_node(self, node: object) -> None:
-        """Remove a node and all edges associated with it."""
+    def remove_node(
+        self,
+        node: object,
+    ) -> None:
+        """Remove a node and all information associated with it."""
         if node not in self.adjacency:
             return
 
         del self.adjacency[node]
 
-        # Remove the node from all neighbour lists.
+        self.node_types.pop(
+            node,
+            None,
+        )
+
         for neighbors in self.adjacency.values():
             if node in neighbors:
                 neighbors.remove(node)
 
-        # Remove all weights related to the deleted node.
         weights_to_remove = [
             edge
             for edge in self.weights
@@ -93,7 +99,6 @@ class Graph:
         for edge in weights_to_remove:
             del self.weights[edge]
 
-        # Remove all signs related to the deleted node.
         signs_to_remove = [
             edge
             for edge in self.signs
@@ -103,9 +108,65 @@ class Graph:
         for edge in signs_to_remove:
             del self.signs[edge]
 
-    # ------------------------------------------------------------------
-    # Edge operations
-    # ------------------------------------------------------------------
+        types_to_remove = [
+            edge
+            for edge in self.edge_types
+            if node in edge
+        ]
+
+        for edge in types_to_remove:
+            del self.edge_types[edge]
+
+    def get_node_type(
+        self,
+        node: object,
+    ) -> str:
+        """Return the type of a node."""
+        if node not in self.adjacency:
+            raise ValueError(
+                f"The node {node!r} does not exist."
+            )
+
+        return self.node_types[node]
+
+    def set_node_type(
+        self,
+        node: object,
+        node_type: str,
+    ) -> None:
+        """Change the type of an existing node."""
+        if node not in self.adjacency:
+            raise ValueError(
+                f"The node {node!r} does not exist."
+            )
+
+        self._validate_type(
+            node_type,
+            "node type",
+        )
+
+        self.node_types[node] = node_type
+
+    def nodes_by_type(
+        self,
+        node_type: str,
+    ) -> list[object]:
+        """Return nodes having a given type."""
+        self._validate_type(
+            node_type,
+            "node type",
+        )
+
+        return [
+            node
+            for node, current_type
+            in self.node_types.items()
+            if current_type == node_type
+        ]
+
+    # =========================================================
+    # EDGE OPERATIONS
+    # =========================================================
 
     def add_edge(
         self,
@@ -113,25 +174,21 @@ class Graph:
         target: object,
         weight: int | float = 1,
         sign: str = "+",
+        edge_type: str = "default",
     ) -> None:
-        """Add an edge between source and target.
+        """Add an edge between two nodes.
 
         Nodes are automatically created if necessary.
-
-        Args:
-            source: Origin node.
-            target: Destination node.
-            weight: Numerical edge weight. Defaults to 1.
-            sign: Edge sign, either "+" or "-".
-                Defaults to "+".
-
-        Raises:
-            TypeError: If weight is not numeric.
-            ValueError: If sign is neither "+" nor "-".
         """
         if (
-            not isinstance(weight, (int, float))
-            or isinstance(weight, bool)
+            not isinstance(
+                weight,
+                (int, float),
+            )
+            or isinstance(
+                weight,
+                bool,
+            )
         ):
             raise TypeError(
                 "The edge weight must be numeric."
@@ -142,70 +199,144 @@ class Graph:
                 "The edge sign must be '+' or '-'."
             )
 
-        self.add_node(source)
-        self.add_node(target)
+        self._validate_type(
+            edge_type,
+            "edge type",
+        )
+
+        if source not in self.adjacency:
+            self.add_node(source)
+
+        if target not in self.adjacency:
+            self.add_node(target)
 
         if target not in self.adjacency[source]:
-            self.adjacency[source].append(target)
+            self.adjacency[source].append(
+                target
+            )
 
-        self.weights[(source, target)] = weight
-        self.signs[(source, target)] = sign
+        self.weights[
+            (source, target)
+        ] = weight
+
+        self.signs[
+            (source, target)
+        ] = sign
+
+        self.edge_types[
+            (source, target)
+        ] = edge_type
 
         if not self.directed:
             if source not in self.adjacency[target]:
-                self.adjacency[target].append(source)
+                self.adjacency[target].append(
+                    source
+                )
 
-            self.weights[(target, source)] = weight
-            self.signs[(target, source)] = sign
+            self.weights[
+                (target, source)
+            ] = weight
+
+            self.signs[
+                (target, source)
+            ] = sign
+
+            self.edge_types[
+                (target, source)
+            ] = edge_type
 
     def remove_edge(
         self,
         source: object,
         target: object,
     ) -> None:
-        """Remove an edge and its associated weight and sign."""
+        """Remove an edge and its metadata."""
         if (
             source in self.adjacency
             and target in self.adjacency[source]
         ):
-            self.adjacency[source].remove(target)
+            self.adjacency[source].remove(
+                target
+            )
 
-        self.weights.pop((source, target), None)
-        self.signs.pop((source, target), None)
+        self.weights.pop(
+            (source, target),
+            None,
+        )
+
+        self.signs.pop(
+            (source, target),
+            None,
+        )
+
+        self.edge_types.pop(
+            (source, target),
+            None,
+        )
 
         if not self.directed:
             if (
                 target in self.adjacency
                 and source in self.adjacency[target]
             ):
-                self.adjacency[target].remove(source)
+                self.adjacency[target].remove(
+                    source
+                )
 
-            self.weights.pop((target, source), None)
-            self.signs.pop((target, source), None)
+            self.weights.pop(
+                (target, source),
+                None,
+            )
 
-    # ------------------------------------------------------------------
-    # Query helpers
-    # ------------------------------------------------------------------
+            self.signs.pop(
+                (target, source),
+                None,
+            )
 
-    def edges(self) -> list[tuple[object, object]]:
-        """Return all edges without duplicates.
+            self.edge_types.pop(
+                (target, source),
+                None,
+            )
 
-        Directed graphs keep every directed edge.
-        Undirected graphs return each edge only once.
+    # =========================================================
+    # EDGE QUERIES
+    # =========================================================
+
+    def edges(
+        self,
+    ) -> list[
+        tuple[object, object]
+    ]:
+        """Return the graph edges.
+
+        Undirected edges are returned once.
         """
-        result: list[tuple[object, object]] = []
+        result: list[
+            tuple[object, object]
+        ] = []
+
         seen: set[frozenset] = set()
 
-        for source, neighbors in self.adjacency.items():
+        for source, neighbors in (
+            self.adjacency.items()
+        ):
             for target in neighbors:
                 if self.directed:
-                    result.append((source, target))
+                    result.append(
+                        (source, target)
+                    )
+
                 else:
-                    edge = frozenset((source, target))
+                    edge = frozenset(
+                        (source, target)
+                    )
 
                     if edge not in seen:
                         seen.add(edge)
-                        result.append((source, target))
+
+                        result.append(
+                            (source, target)
+                        )
 
         return result
 
@@ -214,7 +345,7 @@ class Graph:
         source: object,
         target: object,
     ) -> bool:
-        """Return True if an edge exists."""
+        """Return True when an edge exists."""
         return target in self.adjacency.get(
             source,
             [],
@@ -225,36 +356,30 @@ class Graph:
         source: object,
         target: object,
     ) -> int | float:
-        """Return the weight associated with an edge.
+        """Return an edge weight."""
+        self._check_edge(
+            source,
+            target,
+        )
 
-        Raises:
-            ValueError: If the edge does not exist.
-        """
-        if not self.has_edge(source, target):
-            raise ValueError(
-                f"The edge ({source!r}, {target!r}) "
-                "does not exist."
-            )
-
-        return self.weights[(source, target)]
+        return self.weights[
+            (source, target)
+        ]
 
     def get_edge_sign(
         self,
         source: object,
         target: object,
     ) -> str:
-        """Return the sign associated with an edge.
+        """Return an edge sign."""
+        self._check_edge(
+            source,
+            target,
+        )
 
-        Raises:
-            ValueError: If the edge does not exist.
-        """
-        if not self.has_edge(source, target):
-            raise ValueError(
-                f"The edge ({source!r}, {target!r}) "
-                "does not exist."
-            )
-
-        return self.signs[(source, target)]
+        return self.signs[
+            (source, target)
+        ]
 
     def set_edge_sign(
         self,
@@ -262,38 +387,97 @@ class Graph:
         target: object,
         sign: str,
     ) -> None:
-        """Modify the sign associated with an existing edge.
-
-        Args:
-            source: Origin node.
-            target: Destination node.
-            sign: New sign, either "+" or "-".
-
-        Raises:
-            ValueError: If the edge does not exist.
-            ValueError: If sign is neither "+" nor "-".
-        """
+        """Change the sign of an existing edge."""
         if sign not in {"+", "-"}:
             raise ValueError(
                 "The edge sign must be '+' or '-'."
             )
 
-        if not self.has_edge(source, target):
-            raise ValueError(
-                f"The edge ({source!r}, {target!r}) "
-                "does not exist."
-            )
+        self._check_edge(
+            source,
+            target,
+        )
 
-        self.signs[(source, target)] = sign
+        self.signs[
+            (source, target)
+        ] = sign
 
         if not self.directed:
-            self.signs[(target, source)] = sign
+            self.signs[
+                (target, source)
+            ] = sign
+
+    def get_edge_type(
+        self,
+        source: object,
+        target: object,
+    ) -> str:
+        """Return the type of an edge."""
+        self._check_edge(
+            source,
+            target,
+        )
+
+        return self.edge_types[
+            (source, target)
+        ]
+
+    def set_edge_type(
+        self,
+        source: object,
+        target: object,
+        edge_type: str,
+    ) -> None:
+        """Change the type of an existing edge."""
+        self._validate_type(
+            edge_type,
+            "edge type",
+        )
+
+        self._check_edge(
+            source,
+            target,
+        )
+
+        self.edge_types[
+            (source, target)
+        ] = edge_type
+
+        if not self.directed:
+            self.edge_types[
+                (target, source)
+            ] = edge_type
+
+    def edges_by_type(
+        self,
+        edge_type: str,
+    ) -> list[
+        tuple[object, object]
+    ]:
+        """Return edges having a given type."""
+        self._validate_type(
+            edge_type,
+            "edge type",
+        )
+
+        return [
+            (source, target)
+            for source, target in self.edges()
+            if self.get_edge_type(
+                source,
+                target,
+            ) == edge_type
+        ]
+
+    # =========================================================
+    # GENERAL GRAPH QUERIES
+    # =========================================================
 
     def neighbors(
         self,
         node: object,
     ) -> list[object]:
-        """Return the direct neighbours of a node."""
+        """Return direct neighbours of a node."""
         return self.adjacency.get(
             node,
             [],
@@ -304,27 +488,19 @@ class Graph:
         node: object,
         mode: str = "out",
     ) -> int:
-        """Calculate the degree of a node.
-
-        For directed graphs:
-        - out: outgoing degree
-        - in: incoming degree
-        - total: incoming + outgoing
-
-        For undirected graphs, a self-loop counts twice.
-        """
+        """Return the degree of a node."""
         if node not in self.adjacency:
             return 0
 
         if not self.directed:
-            node_degree = len(
+            result = len(
                 self.adjacency[node]
             )
 
             if node in self.adjacency[node]:
-                node_degree += 1
+                result += 1
 
-            return node_degree
+            return result
 
         out_degree = len(
             self.adjacency[node]
@@ -332,29 +508,37 @@ class Graph:
 
         in_degree = sum(
             1
-            for neighbors in self.adjacency.values()
+            for neighbors
+            in self.adjacency.values()
             if node in neighbors
         )
-
-        if mode == "in":
-            return in_degree
 
         if mode == "out":
             return out_degree
 
+        if mode == "in":
+            return in_degree
+
         if mode == "total":
-            return in_degree + out_degree
+            return (
+                in_degree
+                + out_degree
+            )
 
         raise ValueError(
             "mode must be 'in', 'out' or 'total'"
         )
 
-    def density(self) -> float:
-        """Calculate graph density.
+    def density(
+        self,
+    ) -> float:
+        """Return graph density.
 
         Self-loops are ignored.
         """
-        n = len(self.adjacency)
+        n = len(
+            self.adjacency
+        )
 
         if n < 2:
             return 0.0
@@ -366,26 +550,33 @@ class Graph:
         )
 
         if self.directed:
-            return m / (
-                n * (n - 1)
+            return (
+                m
+                / (
+                    n
+                    * (n - 1)
+                )
             )
 
         return (
-            2 * m
-        ) / (
-            n * (n - 1)
+            2
+            * m
+            / (
+                n
+                * (n - 1)
+            )
         )
 
-    # ------------------------------------------------------------------
-    # Connected components
-    # ------------------------------------------------------------------
+    # =========================================================
+    # CONNECTED COMPONENTS
+    # =========================================================
 
     def connected_components(
         self,
     ) -> list[set]:
-        """Find connected components.
+        """Return connected components.
 
-        For directed graphs, weak connectivity is used.
+        Directed graphs use weak connectivity.
         """
         visited = set()
         components = []
@@ -395,10 +586,17 @@ class Graph:
             for node in self.adjacency
         }
 
-        for source, neighbors in self.adjacency.items():
+        for source, neighbors in (
+            self.adjacency.items()
+        ):
             for target in neighbors:
-                connections[source].add(target)
-                connections[target].add(source)
+                connections[
+                    source
+                ].add(target)
+
+                connections[
+                    target
+                ].add(source)
 
         for node in self.adjacency:
             if node in visited:
@@ -411,21 +609,33 @@ class Graph:
 
             while stack:
                 current = stack.pop()
-                component.add(current)
 
-                for neighbor in connections[current]:
+                component.add(
+                    current
+                )
+
+                for neighbor in (
+                    connections[current]
+                ):
                     if neighbor not in visited:
-                        visited.add(neighbor)
-                        stack.append(neighbor)
+                        visited.add(
+                            neighbor
+                        )
 
-            components.append(component)
+                        stack.append(
+                            neighbor
+                        )
+
+            components.append(
+                component
+            )
 
         return components
 
     def strongly_connected_components(
         self,
     ) -> list[set]:
-        """Find strongly connected components.
+        """Return strongly connected components.
 
         Kosaraju's algorithm is used for directed graphs.
         """
@@ -435,7 +645,6 @@ class Graph:
         visited = set()
         order = []
 
-        # First DFS: finishing order.
         for start in self.adjacency:
             if start in visited:
                 continue
@@ -445,7 +654,9 @@ class Graph:
             stack = [
                 (
                     start,
-                    iter(self.adjacency[start]),
+                    iter(
+                        self.adjacency[start]
+                    ),
                 )
             ]
 
@@ -458,34 +669,49 @@ class Graph:
                 )
 
                 if neighbor is None:
-                    order.append(node)
+                    order.append(
+                        node
+                    )
+
                     stack.pop()
 
                 elif neighbor not in visited:
-                    visited.add(neighbor)
+                    visited.add(
+                        neighbor
+                    )
 
                     stack.append(
                         (
                             neighbor,
-                            iter(self.adjacency[neighbor]),
+                            iter(
+                                self.adjacency[
+                                    neighbor
+                                ]
+                            ),
                         )
                     )
 
-        # Reverse graph.
         reversed_graph = {
             node: []
             for node in self.adjacency
         }
 
-        for source, neighbors in self.adjacency.items():
+        for source, neighbors in (
+            self.adjacency.items()
+        ):
             for target in neighbors:
-                reversed_graph[target].append(source)
+                reversed_graph[
+                    target
+                ].append(
+                    source
+                )
 
         visited.clear()
         components = []
 
-        # Second DFS.
-        for start in reversed(order):
+        for start in reversed(
+            order
+        ):
             if start in visited:
                 continue
 
@@ -496,20 +722,32 @@ class Graph:
 
             while stack:
                 node = stack.pop()
-                component.add(node)
 
-                for neighbor in reversed_graph[node]:
+                component.add(
+                    node
+                )
+
+                for neighbor in (
+                    reversed_graph[node]
+                ):
                     if neighbor not in visited:
-                        visited.add(neighbor)
-                        stack.append(neighbor)
+                        visited.add(
+                            neighbor
+                        )
 
-            components.append(component)
+                        stack.append(
+                            neighbor
+                        )
+
+            components.append(
+                component
+            )
 
         return components
 
-    # ------------------------------------------------------------------
-    # Matrix representation
-    # ------------------------------------------------------------------
+    # =========================================================
+    # MATRIX
+    # =========================================================
 
     def adjacency_matrix(
         self,
@@ -517,21 +755,15 @@ class Graph:
         list[object],
         list[list[int]],
     ]:
-        """Return the adjacency matrix.
-
-        The matrix contains 1 when an edge exists
-        and 0 otherwise.
-        """
+        """Return an adjacency matrix."""
         nodes = list(
             self.adjacency.keys()
         )
 
-        matrix: list[
-            list[int]
-        ] = []
+        matrix = []
 
         for source in nodes:
-            row: list[int] = []
+            row = []
 
             for target in nodes:
                 if target in self.adjacency[source]:
@@ -539,26 +771,33 @@ class Graph:
                 else:
                     row.append(0)
 
-            matrix.append(row)
+            matrix.append(
+                row
+            )
 
-        return nodes, matrix
+        return (
+            nodes,
+            matrix,
+        )
 
-    # ------------------------------------------------------------------
-    # Graph traversal
-    # ------------------------------------------------------------------
+    # =========================================================
+    # BFS / DFS / RANDOM WALK
+    # =========================================================
 
     def bfs(
         self,
         start: object,
     ) -> list[object]:
-        """Perform a breadth-first search."""
+        """Perform breadth-first search."""
         if start not in self.adjacency:
             raise ValueError(
-                "The starting node "
-                "does not exist."
+                "The starting node does not exist."
             )
 
-        visited = {start}
+        visited = {
+            start
+        }
+
         path = []
 
         queue = deque(
@@ -566,14 +805,27 @@ class Graph:
         )
 
         while queue:
-            current = queue.popleft()
+            current = (
+                queue.popleft()
+            )
 
-            path.append(current)
+            path.append(
+                current
+            )
 
-            for neighbor in self.neighbors(current):
+            for neighbor in (
+                self.neighbors(
+                    current
+                )
+            ):
                 if neighbor not in visited:
-                    visited.add(neighbor)
-                    queue.append(neighbor)
+                    visited.add(
+                        neighbor
+                    )
+
+                    queue.append(
+                        neighbor
+                    )
 
         return path
 
@@ -581,16 +833,18 @@ class Graph:
         self,
         start: object,
     ) -> list[object]:
-        """Perform a depth-first search."""
+        """Perform depth-first search."""
         if start not in self.adjacency:
             raise ValueError(
-                "The starting node "
-                "does not exist."
+                "The starting node does not exist."
             )
 
         visited = set()
         path = []
-        stack = [start]
+
+        stack = [
+            start
+        ]
 
         while stack:
             current = stack.pop()
@@ -598,14 +852,23 @@ class Graph:
             if current in visited:
                 continue
 
-            visited.add(current)
-            path.append(current)
+            visited.add(
+                current
+            )
+
+            path.append(
+                current
+            )
 
             for neighbor in reversed(
-                self.neighbors(current)
+                self.neighbors(
+                    current
+                )
             ):
                 if neighbor not in visited:
-                    stack.append(neighbor)
+                    stack.append(
+                        neighbor
+                    )
 
         return path
 
@@ -617,8 +880,14 @@ class Graph:
     ) -> list[object]:
         """Perform a random walk."""
         if (
-            not isinstance(steps, int)
-            or isinstance(steps, bool)
+            not isinstance(
+                steps,
+                int,
+            )
+            or isinstance(
+                steps,
+                bool,
+            )
             or steps < 0
         ):
             raise ValueError(
@@ -628,32 +897,44 @@ class Graph:
 
         if start not in self.adjacency:
             raise ValueError(
-                "The starting node "
-                "does not exist."
+                "The starting node does not exist."
             )
 
-        rng = random.Random(seed)
+        rng = random.Random(
+            seed
+        )
 
-        path = [start]
         current = start
 
-        for _ in range(steps):
-            node_neighbors = self.neighbors(current)
+        path = [
+            current
+        ]
 
-            if not node_neighbors:
+        for _ in range(
+            steps
+        ):
+            current_neighbors = (
+                self.neighbors(
+                    current
+                )
+            )
+
+            if not current_neighbors:
                 break
 
             current = rng.choice(
-                node_neighbors
+                current_neighbors
             )
 
-            path.append(current)
+            path.append(
+                current
+            )
 
         return path
 
-    # ------------------------------------------------------------------
-    # Shortest path
-    # ------------------------------------------------------------------
+    # =========================================================
+    # SHORTEST PATH - BELLMAN-FORD
+    # =========================================================
 
     def shortest_path(
         self,
@@ -663,50 +944,30 @@ class Graph:
         list[object],
         int | float,
     ]:
-        """Find the shortest path using Dijkstra's algorithm.
+        """Find a shortest path using Bellman-Ford.
 
-        Edge weights are used when available.
-        Edges without an explicit weight have a
-        default weight of 1.
-
-        Args:
-            start: Starting node.
-            end: Destination node.
-
-        Returns:
-            A tuple containing:
-            - the shortest path
-            - the total distance
+        Positive and negative weights are supported.
 
         Raises:
-            ValueError: If start or end does not exist.
+            ValueError: If a node does not exist.
             ValueError: If no path exists.
-            ValueError: If a negative edge weight exists.
+            ValueError: If a reachable negative-weight cycle exists.
         """
         if start not in self.adjacency:
             raise ValueError(
-                "The starting node "
-                "does not exist."
+                "The starting node does not exist."
             )
 
         if end not in self.adjacency:
             raise ValueError(
-                "The destination node "
-                "does not exist."
+                "The destination node does not exist."
             )
 
-        # Special case.
         if start == end:
-            return [start], 0
-
-        # Dijkstra cannot handle negative weights.
-        for weight in self.weights.values():
-            if weight < 0:
-                raise ValueError(
-                    "Negative edge weights are "
-                    "not supported by "
-                    "Dijkstra's algorithm."
-                )
+            return (
+                [start],
+                0,
+            )
 
         distances = {
             node: float("inf")
@@ -718,74 +979,108 @@ class Graph:
             for node in self.adjacency
         }
 
-        distances[start] = 0
+        distances[
+            start
+        ] = 0
 
-        # Counter prevents heapq from comparing
-        # node objects when distances are equal.
-        tie_breaker = count()
-
-        priority_queue = [
+        weighted_edges = [
             (
-                0,
-                next(tie_breaker),
-                start,
+                source,
+                target,
+                weight,
             )
+            for (
+                source,
+                target,
+            ), weight
+            in self.weights.items()
         ]
 
-        while priority_queue:
-            (
-                current_distance,
-                _,
-                current,
-            ) = heapq.heappop(
-                priority_queue
-            )
+        # Relax edges |V| - 1 times.
+        for _ in range(
+            len(
+                self.adjacency
+            ) - 1
+        ):
+            changed = False
 
-            # Ignore outdated entries.
-            if current_distance > distances[current]:
-                continue
+            for (
+                source,
+                target,
+                weight,
+            ) in weighted_edges:
 
-            # Destination reached.
-            if current == end:
-                break
-
-            for neighbor in self.neighbors(current):
-                weight = self.get_edge_weight(
-                    current,
-                    neighbor,
-                )
+                if (
+                    distances[source]
+                    == float("inf")
+                ):
+                    continue
 
                 new_distance = (
-                    current_distance
+                    distances[source]
                     + weight
                 )
 
-                if new_distance < distances[neighbor]:
-                    distances[neighbor] = new_distance
-                    previous[neighbor] = current
+                if (
+                    new_distance
+                    < distances[target]
+                ):
+                    distances[
+                        target
+                    ] = new_distance
 
-                    heapq.heappush(
-                        priority_queue,
-                        (
-                            new_distance,
-                            next(tie_breaker),
-                            neighbor,
-                        ),
-                    )
+                    previous[
+                        target
+                    ] = source
 
-        if distances[end] == float("inf"):
+                    changed = True
+
+            if not changed:
+                break
+
+        # Detect reachable negative-weight cycles.
+        for (
+            source,
+            target,
+            weight,
+        ) in weighted_edges:
+
+            if (
+                distances[source]
+                == float("inf")
+            ):
+                continue
+
+            if (
+                distances[source]
+                + weight
+                < distances[target]
+            ):
+                raise ValueError(
+                    "A negative-weight cycle is reachable "
+                    "from the starting node."
+                )
+
+        if (
+            distances[end]
+            == float("inf")
+        ):
             raise ValueError(
                 f"No path exists between "
                 f"{start!r} and {end!r}."
             )
 
-        # Reconstruct shortest path.
         path = []
         current = end
 
         while current is not None:
-            path.append(current)
-            current = previous[current]
+            path.append(
+                current
+            )
+
+            current = previous[
+                current
+            ]
 
         path.reverse()
 
@@ -794,12 +1089,121 @@ class Graph:
             distances[end],
         )
 
-    # ------------------------------------------------------------------
-    # Dunder helpers
-    # ------------------------------------------------------------------
+    # =========================================================
+    # GRAPH COLORING
+    # =========================================================
 
-    def __str__(self) -> str:
-        """Return a readable representation of the graph."""
+    def graph_coloring(
+        self,
+    ) -> dict[
+        object,
+        int,
+    ]:
+        """Color the graph using a greedy coloring algorithm.
+
+        Adjacent nodes are assigned different non-negative
+        integer colors.
+
+        Directed edges are treated as undirected relationships
+        for coloring.
+        """
+        if not self.adjacency:
+            return {}
+
+        connections = {
+            node: set()
+            for node in self.adjacency
+        }
+
+        for source, neighbors in (
+            self.adjacency.items()
+        ):
+            for target in neighbors:
+
+                if source == target:
+                    raise ValueError(
+                        "Graph coloring is not possible "
+                        "with self-loops."
+                    )
+
+                connections[
+                    source
+                ].add(target)
+
+                connections[
+                    target
+                ].add(source)
+
+        colors: dict[
+            object,
+            int,
+        ] = {}
+
+        for node in self.adjacency:
+            used_colors = {
+                colors[neighbor]
+                for neighbor
+                in connections[node]
+                if neighbor in colors
+            }
+
+            color = 0
+
+            while color in used_colors:
+                color += 1
+
+            colors[
+                node
+            ] = color
+
+        return colors
+
+    # =========================================================
+    # INTERNAL HELPERS
+    # =========================================================
+
+    def _check_edge(
+        self,
+        source: object,
+        target: object,
+    ) -> None:
+        """Check that an edge exists."""
+        if not self.has_edge(
+            source,
+            target,
+        ):
+            raise ValueError(
+                f"The edge ({source!r}, {target!r}) "
+                "does not exist."
+            )
+
+    @staticmethod
+    def _validate_type(
+        value: str,
+        name: str,
+    ) -> None:
+        """Validate node and edge type labels."""
+        if not isinstance(
+            value,
+            str,
+        ):
+            raise TypeError(
+                f"The {name} must be a string."
+            )
+
+        if not value.strip():
+            raise ValueError(
+                f"The {name} cannot be empty."
+            )
+
+    # =========================================================
+    # REPRESENTATION
+    # =========================================================
+
+    def __str__(
+        self,
+    ) -> str:
+        """Return adjacency list representation."""
         return str(
             self.adjacency
         )
