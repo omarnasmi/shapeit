@@ -1,2 +1,5 @@
 pytest
 matplotlib
+torch
+torch_geometric
+scipy

@@ -52,9 +52,15 @@ class Graph:
             str,
         ] = {}
 
-        # Generic attributes used by ShapeIt's interoperability converters.
-        self.node_attributes: dict[object, dict] = {}
-        self.edge_attributes: dict[tuple[object, object], dict] = {}
+        self.node_attributes: dict[
+            object,
+            dict[str, object],
+        ] = {}
+
+        self.edge_attributes: dict[
+            tuple[object, object],
+            dict[str, object],
+        ] = {}
 
     # =========================================================
     # NODE OPERATIONS
@@ -84,9 +90,12 @@ class Graph:
             return
 
         del self.adjacency[node]
-        self.node_attributes.pop(node, None)
-
         self.node_types.pop(
+            node,
+            None,
+        )
+
+        self.node_attributes.pop(
             node,
             None,
         )
@@ -122,9 +131,14 @@ class Graph:
         for edge in types_to_remove:
             del self.edge_types[edge]
 
-        for edge in list(self.edge_attributes):
-            if node in edge:
-                del self.edge_attributes[edge]
+        attrs_to_remove = [
+            edge
+            for edge in self.edge_attributes
+            if node in edge
+        ]
+
+        for edge in attrs_to_remove:
+            del self.edge_attributes[edge]
 
     def get_node_type(
         self,
@@ -158,20 +172,6 @@ class Graph:
         if "type" in self.node_attributes.get(node, {}):
             self.node_attributes[node]["type"] = node_type
 
-    def set_node_attribute(self, node: object, key: str, value) -> None:
-        """Store a generic attribute on an existing node."""
-        if node not in self.adjacency:
-            raise ValueError(f"The node {node!r} does not exist.")
-        if key == "type":
-            self.set_node_type(node, value)
-        self.node_attributes.setdefault(node, {})[key] = value
-
-    def get_node_attribute(self, node: object, key: str):
-        """Read an attribute assigned to a node."""
-        if node not in self.adjacency:
-            raise ValueError(f"The node {node!r} does not exist.")
-        return self.node_attributes.get(node, {}).get(key)
-
     def nodes_by_type(
         self,
         node_type: str,
@@ -188,6 +188,52 @@ class Graph:
             in self.node_types.items()
             if current_type == node_type
         ]
+
+    def set_node_attribute(
+        self,
+        node: object,
+        key: str,
+        value: object,
+    ) -> None:
+        """Add or update an attribute of an existing node."""
+        if node not in self.adjacency:
+            raise ValueError("The node does not exist.")
+
+        if key == "type":
+            self.set_node_type(node, value)
+
+        if node not in self.node_attributes:
+            self.node_attributes[node] = {}
+
+        self.node_attributes[node][key] = value
+
+    def get_node_attribute(
+        self,
+        node: object,
+        key: str,
+    ) -> object:
+        """Return an attribute of an existing node."""
+        if node not in self.adjacency:
+            raise ValueError("The node does not exist.")
+
+        if key not in self.node_attributes.get(node, {}):
+            raise ValueError("The attribute does not exist.")
+
+        return self.node_attributes[node][key]
+
+    def remove_node_attribute(
+        self,
+        node: object,
+        key: str,
+    ) -> None:
+        """Remove an attribute from an existing node."""
+        if node not in self.adjacency:
+            raise ValueError("The node does not exist.")
+
+        if key not in self.node_attributes.get(node, {}):
+            raise ValueError("The attribute does not exist.")
+
+        del self.node_attributes[node][key]
 
     # =========================================================
     # EDGE OPERATIONS
@@ -298,7 +344,10 @@ class Graph:
             (source, target),
             None,
         )
-        self.edge_attributes.pop((source, target), None)
+        self.edge_attributes.pop(
+            (source, target),
+            None,
+        )
 
         if not self.directed:
             if (
@@ -323,7 +372,10 @@ class Graph:
                 (target, source),
                 None,
             )
-            self.edge_attributes.pop((target, source), None)
+            self.edge_attributes.pop(
+                (target, source),
+                None,
+            )
 
     # =========================================================
     # EDGE QUERIES
@@ -479,21 +531,6 @@ class Graph:
             if "relation" in self.edge_attributes.get((target, source), {}):
                 self.edge_attributes[(target, source)]["relation"] = edge_type
 
-    def set_edge_attribute(self, source: object, target: object,
-                           key: str, value) -> None:
-        """Store a generic attribute on an existing edge."""
-        self._check_edge(source, target)
-        if key == "relation":
-            self.set_edge_type(source, target, value)
-        self.edge_attributes.setdefault((source, target), {})[key] = value
-        if not self.directed and source != target:
-            self.edge_attributes.setdefault((target, source), {})[key] = value
-
-    def get_edge_attribute(self, source: object, target: object, key: str):
-        """Read an attribute assigned to an edge."""
-        self._check_edge(source, target)
-        return self.edge_attributes.get((source, target), {}).get(key)
-
     def edges_by_type(
         self,
         edge_type: str,
@@ -514,6 +551,57 @@ class Graph:
                 target,
             ) == edge_type
         ]
+
+    def set_edge_attribute(
+        self,
+        source: object,
+        target: object,
+        key: str,
+        value: object,
+    ) -> None:
+        """Add or update an attribute of an existing edge."""
+        self._check_edge(source, target)
+
+        if key == "relation":
+            self.set_edge_type(source, target, value)
+
+        if (source, target) not in self.edge_attributes:
+            self.edge_attributes[(source, target)] = {}
+
+        self.edge_attributes[(source, target)][key] = value
+
+        if not self.directed:
+            self.edge_attributes[(target, source)] = (
+                self.edge_attributes[(source, target)]
+            )
+
+    def get_edge_attribute(
+        self,
+        source: object,
+        target: object,
+        key: str,
+    ) -> object:
+        """Return an attribute of an existing edge."""
+        self._check_edge(source, target)
+
+        if key not in self.edge_attributes.get((source, target), {}):
+            raise ValueError("The attribute does not exist.")
+
+        return self.edge_attributes[(source, target)][key]
+
+    def remove_edge_attribute(
+        self,
+        source: object,
+        target: object,
+        key: str,
+    ) -> None:
+        """Remove an attribute from an existing edge."""
+        self._check_edge(source, target)
+
+        if key not in self.edge_attributes.get((source, target), {}):
+            raise ValueError("The attribute does not exist.")
+
+        del self.edge_attributes[(source, target)][key]
 
     # =========================================================
     # GENERAL GRAPH QUERIES
