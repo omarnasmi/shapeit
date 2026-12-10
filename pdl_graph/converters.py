@@ -17,7 +17,6 @@ def _check_graph(graph):
     if not isinstance(graph, Graph):
         raise TypeError("Expected a ShapeIt Graph object.")
 
-
 def _edge_data(graph, source, target):
     return graph.edge_attributes.get((source, target), {}).copy()
 
@@ -110,6 +109,28 @@ def _attributes(store, field, count):
     return [dict(x) for x in attributes]
 
 
+def _graph_extras(graph):
+    """Preserve ShapeIt-specific signs and types separately from user attributes."""
+    return {
+        "node_types": graph.node_types.copy(),
+        "edge_types": {edge: graph.edge_types[edge] for edge in graph.edges()},
+        "signs": {edge: graph.signs[edge] for edge in graph.edges()},
+    }
+
+
+def _restore_extras(graph, extras):
+    """Restore the extra graph fields when an object originated in ShapeIt."""
+    if not extras:
+        return graph
+    for node, kind in extras.get("node_types", {}).items():
+        graph.set_node_type(node, kind)
+    for (source, target), kind in extras.get("edge_types", {}).items():
+        graph.set_edge_type(source, target, kind)
+    for (source, target), sign in extras.get("signs", {}).items():
+        graph.set_edge_sign(source, target, sign)
+    return graph
+
+
 # ---------------------------------------------------------------------------
 # NetworkX
 # ---------------------------------------------------------------------------
@@ -120,6 +141,7 @@ def to_networkx(graph: Graph):
     import networkx as nx
 
     result = nx.DiGraph() if graph.directed else nx.Graph()
+    result.graph["shapeit_extras"] = _graph_extras(graph)
     for node in graph.adjacency:
         result.add_node(node, **_node_data(graph, node))
     for source, target in graph.edges():
@@ -148,7 +170,7 @@ def from_networkx(nx_graph):
         weight = attributes.get("weight", 1)
         _add_edge_checked(graph, source, target, weight,
                           {k: v for k, v in attributes.items() if k != "weight"})
-    return graph
+    return _restore_extras(graph, nx_graph.graph.get("shapeit_extras"))
 
 
 # ---------------------------------------------------------------------------
@@ -181,6 +203,7 @@ def to_numpy(graph: Graph, return_mask=False, return_metadata=False):
     if return_metadata:
         result.append({
             "directed": graph.directed,
+            "shapeit_extras": _graph_extras(graph),
             "node_attributes": {n: _node_data(graph, n) for n in nodes},
             "edge_attributes": {(s, t): _edge_data(graph, s, t)
                                 for s, t in graph.edges()},
@@ -242,7 +265,7 @@ def from_numpy(nodes, matrix, directed=False, edge_mask=None, metadata=None):
                 raise ValueError("Invalid edge metadata.")
             for key, value in attributes.items():
                 graph.set_edge_attribute(source, target, key, value)
-    return graph
+    return _restore_extras(graph, metadata.get("shapeit_extras") if metadata else None)
 
 
 # ---------------------------------------------------------------------------
@@ -277,6 +300,7 @@ def to_pyg_data(graph: Graph):
     data.node_attributes = [_node_data(graph, n) for n in nodes]
     data.edge_attributes = attributes
     data.shapeit_weights = weights.copy()  # exact Python numbers (e.g. large ints)
+    data.shapeit_extras = _graph_extras(graph)
     return data
 
 
@@ -303,7 +327,7 @@ def from_pyg_data(data, directed=None):
         if not (0 <= u < len(nodes) and 0 <= v < len(nodes)):
             raise ValueError("Invalid node index in edge_index.")
         _add_edge_checked(graph, nodes[u], nodes[v], weights[i], edge_attributes[i])
-    return graph
+    return _restore_extras(graph, getattr(data, "shapeit_extras", None))
 
 
 # ---------------------------------------------------------------------------
@@ -318,10 +342,11 @@ def to_heterodata(graph: Graph):
 
     data = HeteroData()
     data.directed = graph.directed
+    data.shapeit_extras = _graph_extras(graph)
     groups = defaultdict(list)
     for node in graph.adjacency:
         attrs = _node_data(graph, node)
-        node_type = attrs.get("type", "node")
+        node_type = attrs.get("type", graph.node_types.get(node, "node"))
         if not isinstance(node_type, str) or not node_type:
             raise ValueError("Node type must be a nonempty string.")
         groups[node_type].append(node)
@@ -343,7 +368,7 @@ def to_heterodata(graph: Graph):
     relation_presence = defaultdict(list)
     for source, target in graph.edges():
         attributes = _edge_data(graph, source, target)
-        relation = attributes.get("relation", "connects")
+        relation = attributes.get("relation", graph.edge_types.get((source, target), "connects"))
         if not isinstance(relation, str) or not relation:
             raise ValueError("Edge relation must be a nonempty string.")
         directions = [(source, target)]
@@ -395,7 +420,7 @@ def from_heterodata(data, directed=None):
                 raise ValueError("Duplicate node labels across node types.")
             if "type" in attrs and attrs["type"] != node_type:
                 raise ValueError("Node type does not match its HeteroData store.")
-            graph.add_node(node)
+            graph.add_node(node, node_type=node_type)
             if presence is None or presence[i]:
                 graph.set_node_attribute(node, "type", node_type)
             for key, value in attrs.items():
@@ -422,6 +447,7 @@ def from_heterodata(data, directed=None):
                 raise ValueError("Relation does not match its HeteroData store.")
             if presence is None or presence[i]:
                 attrs["relation"] = relation
-            _add_edge_checked(graph, labels[(source_type, u)],
-                              labels[(target_type, v)], weights[i], attrs)
-    return graph
+            source, target = labels[(source_type, u)], labels[(target_type, v)]
+            _add_edge_checked(graph, source, target, weights[i], attrs)
+            graph.set_edge_type(source, target, relation)
+    return _restore_extras(graph, getattr(data, "shapeit_extras", None))

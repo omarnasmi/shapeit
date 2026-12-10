@@ -840,6 +840,160 @@ def construire_pages():
         )
     )
 
+
+    # =========================================================
+    # SPRINT 4 - ATTRIBUTS ET CONVERSIONS (ajout MAR-80 / MAR-65)
+    # Les 17 pages précédentes, notamment celles du binôme, sont conservées.
+    # =========================================================
+    from pdl_graph.converters import (
+        to_networkx, from_networkx, to_numpy, from_numpy,
+        to_pyg_data, from_pyg_data, to_heterodata, from_heterodata,
+    )
+
+    attributs = Graph(directed=True)
+    attributs.add_edge("Alice", "Google", weight=2)
+    attributs.add_node("Bob")
+    attributs.set_node_attribute("Alice", "type", "personne")
+    attributs.set_node_attribute("Alice", "age", 22)
+    attributs.set_node_attribute("Bob", "type", "personne")
+    attributs.set_node_attribute("Google", "type", "entreprise")
+    attributs.set_edge_attribute("Alice", "Google", "relation", "travaille_pour")
+    attributs.set_edge_attribute("Alice", "Google", "depuis", 2024)
+
+    pages.append(page(4, "Attributs des sommets et des arêtes", attributs, [
+        "Les sommets et les arêtes portent des informations supplémentaires.",
+        f"Alice : {attributs.node_attributes['Alice']}",
+        f"Bob : {attributs.node_attributes['Bob']}",
+        f"Google : {attributs.node_attributes['Google']}",
+        f"Alice -> Google : {attributs.edge_attributes[('Alice', 'Google')]}",
+        f"Poids de la relation : {attributs.get_edge_weight('Alice', 'Google')}",
+    ], layout="spring", show_weights=True))
+
+    def identiques(a, b):
+        """Comparer les données de ShapeIt après l'aller-retour, sans résultat forcé."""
+        if a.directed != b.directed or set(a.adjacency) != set(b.adjacency):
+            return False
+        if set(a.edges()) != set(b.edges()):
+            return False
+        for n in a.adjacency:
+            if (set(a.neighbors(n)) != set(b.neighbors(n))
+                    or a.node_attributes.get(n, {}) != b.node_attributes.get(n, {})
+                    or a.node_types.get(n) != b.node_types.get(n)):
+                return False
+        for u, v in a.edges():
+            if (a.get_edge_weight(u, v) != b.get_edge_weight(u, v)
+                    or a.edge_attributes.get((u, v), {}) != b.edge_attributes.get((u, v), {})
+                    or a.edge_types.get((u, v)) != b.edge_types.get((u, v))
+                    or a.signs.get((u, v)) != b.signs.get((u, v))):
+                return False
+        return True
+
+    def ajouter_conversion(titre, graphe, calcul, fonction_aller, fonction_retour, explication):
+        """Exécuter une vraie conversion; afficher ce qu'elle renvoie réellement."""
+        try:
+            details, reconstruit = calcul()
+            ok = identiques(graphe, reconstruit)
+            verdict = ("DONNÉES CONSERVÉES" if ok else "DONNÉES DIFFÉRENTES")
+        except (ImportError, ModuleNotFoundError) as err:
+            details = ["Dépendance externe indisponible :", str(err)]
+            verdict = "CONVERSION NON EXÉCUTÉE"
+        except Exception as err:
+            details = [f"Échec : {type(err).__name__}", str(err)]
+            verdict = "CONVERSION EN ÉCHEC"
+        element = page(4, titre, graphe, [], layout="spring", show_weights=True)
+        element["conversion"] = {
+            "aller": fonction_aller,
+            "retour": fonction_retour,
+            "explication": explication,
+            "details": details,  # Toutes les valeurs viennent du résultat réel de calcul().
+            "verdict": verdict,
+        }
+        pages.append(element)
+
+    def exemple_networkx():
+        nx = to_networkx(attributs)
+        details = [
+            f"Objet NetworkX : {type(nx).__name__}",
+            f"Orienté : {nx.is_directed()}",
+            f"Sommets : {list(nx.nodes)}",
+            f"Alice : {dict(nx.nodes['Alice'])}",
+            f"Arête Alice -> Google : {dict(nx.edges['Alice', 'Google'])}",
+        ]
+        return details, from_networkx(nx)
+
+    ajouter_conversion(
+        "Interopérabilité - NetworkX", attributs, exemple_networkx,
+        "to_networkx(graphe)", "from_networkx(nx_graphe)",
+        "Graph/DiGraph de NetworkX, avec sommets, arêtes et attributs.",
+    )
+
+    zero = Graph()
+    zero.add_edge("A", "B", weight=0)
+    zero.add_edge("B", "C", weight=3)
+    zero.add_node("D")
+    zero.set_node_attribute("A", "couleur", "rouge")
+    zero.set_edge_attribute("A", "B", "relation", "ami")
+
+    def exemple_numpy():
+        noms, matrice, masque, metadata = to_numpy(
+            zero, return_mask=True, return_metadata=True)
+        details = [f"Ordre des sommets : {noms}", "Matrice des poids :"]
+        details.extend("  " + str([int(x) if x.is_integer() else x for x in ligne])
+                       for ligne in matrice.tolist())
+        details.append("Masque (1 = arête existante) :")
+        details.extend("  " + str([int(x) for x in ligne]) for ligne in masque.tolist())
+        details.append(f"Attributs de A : {metadata['node_attributes']['A']}")
+        reconstruit = from_numpy(noms, matrice, edge_mask=masque, metadata=metadata)
+        return details, reconstruit
+
+    ajouter_conversion(
+        "Interopérabilité - NumPy", zero, exemple_numpy,
+        "to_numpy(g, return_mask=True, return_metadata=True)",
+        "from_numpy(noms, matrice, edge_mask=masque, metadata=meta)",
+        "La matrice contient les poids ; le masque distingue poids 0 et absence d’arête.",
+    )
+
+    def exemple_pyg():
+        data = to_pyg_data(zero)
+        details = [
+            f"Objet PyG : {type(data).__name__}",
+            f"Noms : {data.node_labels}",
+            f"Nombre de sommets : {data.num_nodes}",
+            f"edge_index : {data.edge_index.tolist()}",
+            f"edge_weight : {data.edge_weight.tolist()}",
+            f"Attributs de A : {data.node_attributes[0]}",
+        ]
+        return details, from_pyg_data(data)
+
+    ajouter_conversion(
+        "Interopérabilité - PyG Data", zero, exemple_pyg,
+        "to_pyg_data(graphe)", "from_pyg_data(data)",
+        "edge_index relie les indices ; edge_weight donne les poids dans le même ordre.",
+    )
+
+    def exemple_heterodata():
+        data = to_heterodata(attributs)
+        details = [
+            f"Objet PyG : {type(data).__name__}",
+            f"Types de sommets : {data.node_types}",
+        ]
+        for node_type in data.node_types:
+            details.append(f"{node_type} : {data[node_type].node_labels}")
+        for kind in data.edge_types:
+            store = data[kind]
+            details.extend([
+                f"Relation : {kind}",
+                f"edge_index : {store.edge_index.tolist()}",
+                f"poids : {store.edge_weight.tolist()}",
+            ])
+        return details, from_heterodata(data)
+
+    ajouter_conversion(
+        "Interopérabilité - PyG HeteroData", attributs, exemple_heterodata,
+        "to_heterodata(graphe)", "from_heterodata(data)",
+        "Types et relations regroupés ; chaque type possède ses indices locaux.",
+    )
+
     return pages
 
 
@@ -948,6 +1102,48 @@ def lancer_diaporama(
             []
         )
 
+    def afficher_conversion(item):
+        """Expliquer l'aller-retour et montrer des données externes réellement lues."""
+        nettoyer_panneau(explanation_ax)
+        info = item["conversion"]
+
+        def ecrire(y, texte, taille=9.0, couleur="#334155", gras=False,
+                   largeur=61, pas=0.034):
+            for ligne in (textwrap.wrap(str(texte), width=largeur,
+                                          break_long_words=False,
+                                          break_on_hyphens=False) or [""]):
+                explanation_ax.text(
+                    0.055, y, ligne, fontsize=taille, color=couleur,
+                    va="top", transform=explanation_ax.transAxes,
+                    fontweight="bold" if gras else "normal",
+                )
+                y -= pas
+            return y
+
+        ecrire(0.955, "SPRINT 4  •  INTEROPÉRABILITÉ", 10.5, "#1d4ed8", True)
+        ecrire(0.889, item["titre"], 14.2, "#0f172a", True)
+
+        ecrire(0.815, "1. CONVERTIR SHAPEIT", 10.4, "#1d4ed8", True)
+        y = ecrire(0.769, info["aller"], 8.3, largeur=69, pas=0.031)
+        y = ecrire(y - 0.008, info["explication"], 8.6, largeur=65, pas=0.031)
+
+        y -= 0.016
+        y = ecrire(y, "2. DONNÉES LUES DANS LA BIBLIOTHÈQUE EXTERNE",
+                   9.5, "#1d4ed8", True, largeur=65, pas=0.034) - 0.007
+        for detail in info["details"]:
+            y = ecrire(y, detail, 8.0, largeur=76, pas=0.026) - 0.003
+
+        # Le bloc de retour reste sous les données, sans jamais afficher
+        # un succès inventé si une conversion n'a pas pu être effectuée.
+        y -= 0.019
+        if y < 0.112:
+            y = 0.112
+        y = ecrire(y, "3. RECONSTRUIRE DANS SHAPEIT", 10.4, "#1d4ed8", True)
+        y = ecrire(y - 0.006, info["retour"], 8.2, largeur=73, pas=0.028)
+        color = "#15803d" if info["verdict"] == "DONNÉES CONSERVÉES" else "#b91c1c"
+        ecrire(y - 0.006, "Comparaison au graphe initial : " + info["verdict"],
+               8.6, color, True, largeur=72, pas=0.03)
+
     def afficher_texte(
         item,
     ):
@@ -982,7 +1178,7 @@ def lancer_diaporama(
         ):
             lignes = textwrap.wrap(
                 str(resultat),
-                width=48,
+                width=62 if item.get("conversion") else 48,
                 break_long_words=False,
                 break_on_hyphens=False,
             )
@@ -992,14 +1188,14 @@ def lancer_diaporama(
                     0.06,
                     y,
                     ligne,
-                    fontsize=10,
+                    fontsize=8.7 if item.get("conversion") else 10,
                     color="#334155",
                     va="top",
                 )
 
-                y -= 0.047
+                y -= 0.035 if item.get("conversion") else 0.047
 
-            y -= 0.025
+            y -= 0.009 if item.get("conversion") else 0.025
 
     def afficher():
         index = state[
@@ -1033,9 +1229,10 @@ def lancer_diaporama(
             **item["options"],
         )
 
-        afficher_texte(
-            item
-        )
+        if isinstance(item.get("conversion"), dict):
+            afficher_conversion(item)
+        else:
+            afficher_texte(item)
 
         fig.suptitle(
             (

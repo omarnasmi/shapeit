@@ -52,6 +52,10 @@ class Graph:
             str,
         ] = {}
 
+        # Generic attributes used by ShapeIt's interoperability converters.
+        self.node_attributes: dict[object, dict] = {}
+        self.edge_attributes: dict[tuple[object, object], dict] = {}
+
     # =========================================================
     # NODE OPERATIONS
     # =========================================================
@@ -80,6 +84,7 @@ class Graph:
             return
 
         del self.adjacency[node]
+        self.node_attributes.pop(node, None)
 
         self.node_types.pop(
             node,
@@ -117,6 +122,10 @@ class Graph:
         for edge in types_to_remove:
             del self.edge_types[edge]
 
+        for edge in list(self.edge_attributes):
+            if node in edge:
+                del self.edge_attributes[edge]
+
     def get_node_type(
         self,
         node: object,
@@ -146,6 +155,22 @@ class Graph:
         )
 
         self.node_types[node] = node_type
+        if "type" in self.node_attributes.get(node, {}):
+            self.node_attributes[node]["type"] = node_type
+
+    def set_node_attribute(self, node: object, key: str, value) -> None:
+        """Store a generic attribute on an existing node."""
+        if node not in self.adjacency:
+            raise ValueError(f"The node {node!r} does not exist.")
+        if key == "type":
+            self.set_node_type(node, value)
+        self.node_attributes.setdefault(node, {})[key] = value
+
+    def get_node_attribute(self, node: object, key: str):
+        """Read an attribute assigned to a node."""
+        if node not in self.adjacency:
+            raise ValueError(f"The node {node!r} does not exist.")
+        return self.node_attributes.get(node, {}).get(key)
 
     def nodes_by_type(
         self,
@@ -273,6 +298,7 @@ class Graph:
             (source, target),
             None,
         )
+        self.edge_attributes.pop((source, target), None)
 
         if not self.directed:
             if (
@@ -297,6 +323,7 @@ class Graph:
                 (target, source),
                 None,
             )
+            self.edge_attributes.pop((target, source), None)
 
     # =========================================================
     # EDGE QUERIES
@@ -442,11 +469,30 @@ class Graph:
         self.edge_types[
             (source, target)
         ] = edge_type
+        if "relation" in self.edge_attributes.get((source, target), {}):
+            self.edge_attributes[(source, target)]["relation"] = edge_type
 
         if not self.directed:
             self.edge_types[
                 (target, source)
             ] = edge_type
+            if "relation" in self.edge_attributes.get((target, source), {}):
+                self.edge_attributes[(target, source)]["relation"] = edge_type
+
+    def set_edge_attribute(self, source: object, target: object,
+                           key: str, value) -> None:
+        """Store a generic attribute on an existing edge."""
+        self._check_edge(source, target)
+        if key == "relation":
+            self.set_edge_type(source, target, value)
+        self.edge_attributes.setdefault((source, target), {})[key] = value
+        if not self.directed and source != target:
+            self.edge_attributes.setdefault((target, source), {})[key] = value
+
+    def get_edge_attribute(self, source: object, target: object, key: str):
+        """Read an attribute assigned to an edge."""
+        self._check_edge(source, target)
+        return self.edge_attributes.get((source, target), {}).get(key)
 
     def edges_by_type(
         self,
