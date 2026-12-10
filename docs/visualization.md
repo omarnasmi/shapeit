@@ -147,3 +147,31 @@ nom, texte noir/blanc selon le contraste). Les paramètres `node_color`,
 
 **Démonstration** : `PYTHONPATH=. python examples/visualization_gallery.py`
 (ajouter `--show` pour ouvrir la fenêtre) génère `examples/output/gallery.png`.
+
+## Sprint 4 : poids, attributs, signes et types
+
+`draw_graph` prend en charge les informations ajoutées au Sprint 4 tout en
+restant compatible avec les graphes simples sans attributs :
+
+```python
+draw_graph(
+    graph,
+    layout="spring",
+    show_weights=True,          # affiche les poids des arêtes
+    show_attributes=True,       # affiche les attributs (ou une liste de clés)
+    show_signs=None,            # auto si des arêtes '-' existent (True/False pour forcer)
+    show_types=None,            # auto si des types != 'default' existent
+    show_legend=None,           # légende automatique des types et signes
+)
+```
+
+- **Signes des arêtes** : les arêtes `+` sont tracées en vert plein et les
+  arêtes `-` en rouge pointillé avec leur signe.
+- **Types de sommets et de relations** : les sommets sont colorés
+  automatiquement selon `node_type` (sauf si `node_color` ou `highlight` est
+  fourni), les relations `edge_type` sont affichées sur les arêtes, et une
+  légende résume les types et signes présents.
+- **Attributs personnalisés** : `show_attributes=True` (ou une liste de clés
+  comme `["niveau", "depuis"]`) affiche les attributs pertinents des sommets
+  et des arêtes sans surcharger les graphes qui n'en possèdent pas.
+

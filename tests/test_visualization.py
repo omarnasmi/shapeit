@@ -147,3 +147,126 @@ def test_visualize_graph_is_public_alias():
     continues to call exactly the same function without any indirection.
     """
     assert visualize_graph is draw_graph
+
+
+def test_signed_graph_distinguishes_positive_and_negative_edges():
+    """Signed edges get distinct colours/linestyles, labels, and a legend."""
+    g = Graph()
+    g.add_edge("A", "B", weight=3, sign="+")
+    g.add_edge("A", "C", weight=5, sign="-")
+
+    _, ax = draw_graph(g, show_weights=True)
+
+    assert len(ax.lines) == 2
+    linestyles = {line.get_linestyle() for line in ax.lines}
+    assert linestyles == {"-", "--"}
+    labels = {text.get_text() for text in ax.texts}
+    assert "[+] · w=3" in labels
+    assert "[-] · w=5" in labels
+    legend = ax.get_legend()
+    assert legend is not None
+    legend_texts = {t.get_text() for t in legend.get_texts()}
+    assert "+ (positif)" in legend_texts
+    assert "- (négatif)" in legend_texts
+    plt.close(ax.figure)
+
+
+def test_signed_directed_graph_and_isolated_node():
+    """Directed signed edges use dashed/solid arrows and keep isolated nodes."""
+    g = Graph(directed=True)
+    g.add_edge("A", "B", sign="-")
+    g.add_node("Isolated")
+
+    _, ax = draw_graph(g)
+
+    assert len(ax.patches) == 1
+    assert ax.patches[0].get_linestyle() == "--"
+    assert {t.get_text() for t in ax.texts} >= {"A", "B", "Isolated", "-"}
+    plt.close(ax.figure)
+
+
+def test_heterogeneous_graph_colors_types_and_relations():
+    """Vertex types determine node colours and edge types appear on edges & legend."""
+    g = Graph(directed=True)
+    g.add_node("Alice", node_type="student")
+    g.add_node("Bob", node_type="student")
+    g.add_node("Python", node_type="course")
+    g.add_edge("Alice", "Python", edge_type="follows")
+    g.add_edge("Alice", "Bob", edge_type="knows")
+
+    _, ax = draw_graph(g)
+
+    facecolors = [tuple(c[:3]) for c in ax.collections[0].get_facecolors()]
+    assert facecolors[0] == facecolors[1]
+    assert facecolors[0] != facecolors[2]
+
+    texts = {t.get_text() for t in ax.texts}
+    assert "follows" in texts
+    assert "knows" in texts
+
+    legend = ax.get_legend()
+    assert legend is not None
+    legend_labels = {t.get_text() for t in legend.get_texts()}
+    assert "Sommet : student" in legend_labels
+    assert "Sommet : course" in legend_labels
+    assert "Relation : follows" in legend_labels
+    assert "Relation : knows" in legend_labels
+    plt.close(ax.figure)
+
+
+def test_show_attributes_displays_selected_or_all_attributes():
+    """show_attributes displays relevant node and edge attributes on request."""
+    g = Graph()
+    g.add_node("Alice", node_type="student")
+    g.add_node("Bob", node_type="student")
+    g.set_node_attribute("Alice", "niveau", "M1")
+    g.set_node_attribute("Alice", "ville", "Avignon")
+    g.add_edge("Alice", "Bob", weight=4, edge_type="knows")
+    g.set_edge_attribute("Alice", "Bob", "depuis", 2024)
+
+    _, ax_all = draw_graph(g, show_weights=True, show_attributes=True)
+    all_texts = " | ".join(t.get_text() for t in ax_all.texts)
+    assert "niveau=M1" in all_texts
+    assert "ville=Avignon" in all_texts
+    assert "depuis=2024" in all_texts
+    assert "knows" in all_texts
+    assert "w=4" in all_texts
+    plt.close(ax_all.figure)
+
+    _, ax_filtered = draw_graph(g, show_attributes=["niveau"])
+    filtered_texts = " | ".join(t.get_text() for t in ax_filtered.texts)
+    assert "niveau=M1" in filtered_texts
+    assert "ville=Avignon" not in filtered_texts
+    assert "depuis=2024" not in filtered_texts
+    plt.close(ax_filtered.figure)
+
+
+def test_plain_graph_without_attributes_keeps_clean_rendering():
+    """Graphs without Sprint 4 metadata remain clean and have no legend."""
+    g = Graph()
+    g.add_edge("A", "B")
+    g.add_node("C")
+
+    _, ax = draw_graph(g, show_attributes=True)
+
+    assert ax.get_legend() is None
+    assert {t.get_text() for t in ax.texts} == {"A", "B", "C"}
+    plt.close(ax.figure)
+
+
+def test_empty_graph_with_sprint4_flags():
+    """Empty graphs work cleanly even with weights/attributes/signs/types enabled."""
+    g = Graph(directed=True)
+
+    _, ax = draw_graph(
+        g,
+        layout="spring",
+        show_weights=True,
+        show_attributes=True,
+        show_signs=True,
+        show_types=True,
+    )
+
+    assert len(ax.texts) == 0
+    assert ax.get_legend() is None
+    plt.close(ax.figure)

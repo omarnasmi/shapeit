@@ -7,6 +7,10 @@ Run it directly from the repository root::
 
 A Matplotlib window will open showing a triangle graph (A–B–C) plus an
 isolated node (D).  Close the window to exit.
+
+For the Sprint 4 interoperability demo with NumPy and optional PyTorch
+Geometric / NetworkX integrations, run
+``python examples/sprint4_integration_demo.py`` from the repository root.
 """
 
 from pdl_graph import Graph, draw_graph

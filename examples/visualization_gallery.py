@@ -32,6 +32,26 @@ def build_examples():
         dense.add_edge(i, (i + 1) % 14)
         dense.add_edge(i, (i + 4) % 14)
 
+    signed = Graph()
+    signed.add_edge("Alice", "Bob", weight=3, sign="+")
+    signed.add_edge("Alice", "Charlie", weight=5, sign="-")
+    signed.add_edge("Bob", "Charlie", weight=2, sign="+")
+    signed.add_node("Diane")
+
+    enriched = Graph(directed=True)
+    enriched.add_node("Alice", node_type="student")
+    enriched.add_node("Bob", node_type="student")
+    enriched.add_node("Python", node_type="course")
+    enriched.add_node("Virgile", node_type="teacher")
+    enriched.add_node("Labo", node_type="room")
+    enriched.set_node_attribute("Alice", "niveau", "M1")
+    enriched.set_node_attribute("Virgile", "dept", "Info")
+    enriched.add_edge("Alice", "Python", weight=2, sign="+", edge_type="follows")
+    enriched.add_edge("Bob", "Python", weight=1, sign="-", edge_type="drops")
+    enriched.add_edge("Virgile", "Python", weight=4, sign="+", edge_type="teaches")
+    enriched.add_edge("Alice", "Bob", weight=3, sign="+", edge_type="knows")
+    enriched.set_edge_attribute("Alice", "Bob", "depuis", 2024)
+
     return {
         "Graphe non oriente + sommet isole": (undirected, dict(layout="spring")),
         "Graphe oriente (fleches)": (directed, dict(layout="spring")),
@@ -43,7 +63,11 @@ def build_examples():
                 highlight={"tab:orange": ["A", "B", "C"], "tab:green": ["D", "E", "F"], "lightgray": ["Isolated"]},
             ),
         ),
-        "Graphe dense (disposition spring)": (dense, dict(layout="spring")),
+        "Graphe signe (poids et signes)": (signed, dict(layout="spring", show_weights=True)),
+        "Graphe enrichi (Sprint 4)": (
+            enriched,
+            dict(layout="spring", show_weights=True, show_attributes=True),
+        ),
         "Graphe vide": (Graph(), {}),
     }
 
@@ -52,7 +76,7 @@ if __name__ == "__main__":
     out = Path(__file__).parent / "output"
     out.mkdir(exist_ok=True)
     examples = build_examples()
-    fig, axes = plt.subplots(2, 3, figsize=(15, 9))
+    fig, axes = plt.subplots(2, 3, figsize=(16, 10))
     for ax, (title, (graph, opts)) in zip(axes.flat, examples.items()):
         draw_graph(graph, ax=ax, **opts)
         ax.set_title(title)

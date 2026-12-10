@@ -629,6 +629,7 @@ def construire_pages():
             "Le signe et le poids sont deux informations indépendantes.",
         ],
         layout="spring",
+        show_weights=True,
         highlight={
             "tab:green": [
                 "Bob",
@@ -837,6 +838,37 @@ def construire_pages():
             layout="spring",
             node_color=couleurs_types,
             show_weights=True,
+        )
+    )
+
+    enrichi = Graph(directed=True)
+    enrichi.add_node("Alice", node_type="student")
+    enrichi.add_node("Bob", node_type="student")
+    enrichi.add_node("Python", node_type="course")
+    enrichi.add_node("Virgile", node_type="teacher")
+    enrichi.add_node("Salle B", node_type="room")
+    enrichi.set_node_attribute("Alice", "niveau", "M1")
+    enrichi.set_node_attribute("Virgile", "dept", "Info")
+    enrichi.add_edge("Alice", "Python", weight=2, sign="+", edge_type="follows")
+    enrichi.add_edge("Bob", "Python", weight=1, sign="-", edge_type="drops")
+    enrichi.add_edge("Virgile", "Python", weight=4, sign="+", edge_type="teaches")
+    enrichi.add_edge("Alice", "Bob", weight=3, sign="+", edge_type="knows")
+    enrichi.set_edge_attribute("Alice", "Bob", "depuis", 2024)
+
+    pages.append(
+        page(
+            4,
+            "Graphe enrichi (Sprint 4)",
+            enrichi,
+            [
+                "Couleurs automatiques par type de sommet.",
+                "Signes : vert plein (+) et rouge pointillé (-).",
+                "Types de relations, poids et attributs affichés.",
+                "Le sommet isolé (Salle B) reste affiché sans arête.",
+            ],
+            layout="spring",
+            show_weights=True,
+            show_attributes=True,
         )
     )
 
