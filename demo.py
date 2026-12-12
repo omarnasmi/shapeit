@@ -812,6 +812,8 @@ def construire_pages():
     )
 
     # Modification des types
+    import copy
+    hetero = copy.deepcopy(hetero)
     hetero.set_node_type(
         "Alice",
         "master_student",
