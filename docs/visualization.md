@@ -1,27 +1,27 @@
 # Visualisation des graphes
 
-ShapeIt fournit une première visualisation des graphes avec
-[Matplotlib](https://matplotlib.org/). Elle permet de représenter les graphes
-simples, non orientés et non pondérés.
+ShapeIt (`pdl_graph`) permet de visualiser les graphes avec [Matplotlib](https://matplotlib.org/), sans utiliser NetworkX pour leur représentation.
+
+## Fonctionnalités
+
+- Graphes orientés et non orientés, pondérés, signés et hétérogènes.
+- Graphes vides, sommets isolés et arêtes réciproques courbées.
+- Placement circulaire ou par forces (`spring`).
+- Personnalisation des couleurs, tailles et groupes de sommets.
+- Affichage des poids, signes, types et attributs personnalisés.
+- Affichage interactif ou export vers un fichier image.
 
 ## Installation
 
-Matplotlib est déclarée comme dépendance du projet. Depuis la racine du dépôt,
-elle peut être installée avec :
+Matplotlib est une dépendance du projet. Depuis la racine du dépôt :
 
 ```bash
 python -m pip install -e .
 ```
 
-Si l'environnement virtuel du projet est utilisé :
+Si un environnement virtuel est déjà disponible, il est possible d'utiliser `.venv/bin/python` à la place de `python`.
 
-```bash
-.venv/bin/python -m pip install -e .
-```
-
-## Afficher un graphe
-
-La fonction `draw_graph` est disponible directement depuis `pdl_graph` :
+## Prise en main
 
 ```python
 from pdl_graph import Graph, draw_graph
@@ -30,54 +30,122 @@ graph = Graph()
 graph.add_edge("A", "B")
 graph.add_edge("B", "C")
 graph.add_edge("C", "A")
-graph.add_node("D")  # nœud isolé
+graph.add_node("D")  # Sommet isolé
 
 draw_graph(graph, show=True)
 ```
 
-L'appel affiche :
+Par défaut, les sommets sont placés sur un cercle, les arêtes sont représentées par des segments et les identifiants sont affichés au centre des sommets. Le placement circulaire est déterministe pour un même ordre de sommets.
 
-- chaque nœud comme un point bleu ;
-- chaque arête comme un segment noir ;
-- l'identifiant de chaque nœud au centre du point ;
-- les nœuds isolés, qui n'ont aucune arête.
+Pour visualiser un graphe orienté :
 
-Le placement automatique utilise un cercle et est déterministe : le même ordre
-de nœuds produit le même placement.
+```python
+graph = Graph(directed=True)
+graph.add_edge("A", "B")
+graph.add_edge("B", "A")
+graph.add_edge("B", "C")
 
-L'exemple complet se trouve dans
-[examples/basic_visualization.py](../examples/basic_visualization.py). Il peut
-être lancé depuis la racine du projet avec :
-
-```bash
-PYTHONPATH=. .venv/bin/python examples/basic_visualization.py
+draw_graph(graph, show=True)
 ```
 
-## Contrôler la position des nœuds
+Les flèches indiquent le sens des arêtes. Les arêtes réciproques sont courbées afin de les distinguer.
 
-Pour choisir précisément la position des nœuds, passer un dictionnaire
-`positions` :
+## Placement des sommets
+
+Deux placements automatiques sont disponibles :
+
+| Valeur de `layout` | Description |
+|---|---|
+| `"circular"` | Placement circulaire (par défaut). |
+| `"spring"` | Placement par forces, visant à limiter les chevauchements. |
+
+```python
+draw_graph(graph, layout="spring", show=True)
+```
+
+Il est également possible de fournir des coordonnées personnalisées. Pour le graphe orienté de l'exemple précédent :
 
 ```python
 positions = {
     "A": (0, 0),
     "B": (1, 0),
     "C": (1, 1),
-    "D": (0, 1),
 }
 
-figure, axes = draw_graph(graph, positions=positions)
-figure.show()
+draw_graph(graph, positions=positions, show=True)
 ```
 
-Le dictionnaire doit contenir exactement un couple `(x, y)` pour chaque nœud du
-graphe. Une erreur `ValueError` est levée si un nœud est manquant ou si une
-position supplémentaire est fournie.
+Le dictionnaire doit contenir exactement une paire `(x, y)` pour chaque sommet. Une `ValueError` est levée si un sommet est manquant ou si une position supplémentaire est fournie.
 
-## Personnaliser ou enregistrer la figure
+## Personnalisation des sommets
 
-`draw_graph` retourne toujours le couple `(figure, axes)` de Matplotlib. Cela
-permet de personnaliser la figure ou de l'enregistrer :
+```python
+draw_graph(
+    graph,
+    layout="spring",
+    node_color={"A": "tab:red"},
+    node_size={"A": 50},
+    highlight={"tab:orange": ["B"], "tab:green": ["C"]},
+    show=True,
+)
+```
+
+| Paramètre | Rôle |
+|---|---|
+| `node_color` | Couleur unique ou dictionnaire associant les sommets à leurs couleurs. |
+| `node_size` | Diamètre en points, unique ou défini par sommet. |
+| `highlight` | Dictionnaire associant une couleur à un groupe de sommets. |
+
+Les noms sont affichés au centre des sommets, avec une taille adaptée à leur longueur et une couleur de texte choisie selon le contraste. Une `ValueError` est levée lorsqu'un sommet inconnu est fourni dans ces paramètres.
+
+## Visualisation des graphes enrichis
+
+Les poids, signes, types et attributs introduits au Sprint 4 peuvent être représentés sans modifier la structure du graphe.
+
+```python
+graph = Graph(directed=True)
+graph.add_node("Alice", node_type="person")
+graph.add_node("Bob", node_type="person")
+graph.add_node("Université", node_type="school")
+
+graph.add_edge("Alice", "Bob", weight=5, sign="-", edge_type="friend")
+graph.add_edge("Alice", "Université", weight=2, edge_type="studies_at")
+graph.set_node_attribute("Alice", "niveau", "M1")
+graph.set_edge_attribute("Alice", "Bob", "depuis", 2024)
+
+draw_graph(
+    graph,
+    layout="spring",
+    show_weights=True,
+    show_attributes=True,
+    show_signs=True,
+    show_types=True,
+    show_legend=True,
+    show=True,
+)
+```
+
+| Paramètre | Rôle |
+|---|---|
+| `show_weights` | Affiche les poids des arêtes. |
+| `show_attributes` | Affiche les attributs ou uniquement les clés sélectionnées. |
+| `show_signs` | Active ou désactive l'affichage des signes ; `None` active le mode automatique si des arêtes négatives existent. |
+| `show_types` | Active ou désactive l'affichage des types ; `None` active le mode automatique si des types différents de `default` existent. |
+| `show_legend` | Contrôle l'affichage de la légende ; `None` utilise le mode automatique. |
+
+Lorsque les signes sont affichés, les arêtes positives sont vertes et continues, tandis que les arêtes négatives sont rouges et pointillées.
+
+Lorsque les types sont affichés, les sommets sont automatiquement colorés selon leur type (sauf personnalisation via `node_color` ou `highlight`), et les types des relations sont affichés sur les arêtes.
+
+Pour sélectionner uniquement certains attributs :
+
+```python
+draw_graph(graph, show_attributes=["niveau", "depuis"], show=True)
+```
+
+## Personnaliser et enregistrer une figure
+
+`draw_graph` retourne le couple `(figure, axes)` de Matplotlib. Par défaut, la fonction prépare la figure sans l'afficher.
 
 ```python
 figure, axes = draw_graph(graph)
@@ -85,7 +153,7 @@ axes.set_title("Mon graphe")
 figure.savefig("graph.png", dpi=150, bbox_inches="tight")
 ```
 
-Il est également possible de fournir des axes existants :
+Il est aussi possible d'utiliser des axes existants :
 
 ```python
 import matplotlib.pyplot as plt
@@ -95,83 +163,48 @@ draw_graph(graph, ax=axes)
 figure.savefig("graph.svg")
 ```
 
-Par défaut, `draw_graph` prépare la figure mais ne l'affiche pas. Utiliser
-`show=True` pour appeler `matplotlib.pyplot.show()` :
+Le paramètre `show=True` appelle `matplotlib.pyplot.show()`. La fonction `visualize_graph` est également disponible comme alias de `draw_graph`.
 
-```python
-draw_graph(graph, show=True)
+## Démonstrations
+
+Depuis la racine du dépôt, après installation du paquet :
+
+```bash
+python examples/basic_visualization.py
 ```
 
-`visualize_graph` est aussi disponible comme alias de `draw_graph`.
+La galerie présente plusieurs exemples de visualisation :
 
-## Limites actuelles
+```bash
+python examples/visualization_gallery.py
+```
 
-Cette première version prend en charge uniquement :
+Cette commande génère des images dans `examples/output/`, notamment `gallery.png`, sans ouvrir de fenêtre. Pour afficher la galerie à l'écran :
 
-- les graphes créés avec `Graph` ;
-- les graphes non orientés ;
-- les graphes non pondérés.
-
-Les graphes orientés sont refusés explicitement. La gestion des flèches, des
-poids, des attributs avancés, des styles de nœuds et des algorithmes de
-placement plus élaborés pourra être ajoutée dans une version ultérieure.
+```bash
+python examples/visualization_gallery.py --show
+```
 
 ## Tests
 
-Les tests de visualisation vérifient que les nœuds, les arêtes, les labels et
-les nœuds isolés sont représentés correctement :
+```bash
+python -m pytest tests/test_visualization.py -q
+```
+
+Pour exécuter l'ensemble des tests du projet :
 
 ```bash
-.venv/bin/python -m pytest tests/test_visualization.py -q
+python -m pytest -q
 ```
 
-## Sprint 2 : visualisation améliorée
+## Évolution de la visualisation
 
-`draw_graph` gère désormais les graphes orientés (flèches ; les arêtes
-réciproques sont courbées), les graphes vides et les sommets isolés.
+| Étape | Améliorations |
+|---|---|
+| Version initiale | Graphes simples, placement circulaire, labels et export de figures. |
+| Sprint 2 | Graphes orientés, flèches, arêtes réciproques, graphes vides, placement `spring` et personnalisation. |
+| Sprint 4 | Poids, signes, types de sommets et d'arêtes, attributs et légendes. |
 
-```python
-draw_graph(
-    graph,
-    layout="spring",                      # "circular" (défaut) ou "spring" (limite les chevauchements)
-    node_color={"A": "tab:red"},          # couleur unique ou dict {sommet: couleur}
-    node_size={"A": 50},                  # diamètre en points (unique ou dict)
-    highlight={"tab:orange": ["A", "B"],  # groupes de sommets mis en évidence
-               "tab:green": ["D", "E"]},
-)
-```
+## Pistes d'amélioration
 
-Les noms sont affichés au centre des sommets (taille adaptée à la longueur du
-nom, texte noir/blanc selon le contraste). Les paramètres `node_color`,
-`node_size` et `highlight` lèvent `ValueError` si un sommet est inconnu.
-
-**Démonstration** : `PYTHONPATH=. python examples/visualization_gallery.py`
-(ajouter `--show` pour ouvrir la fenêtre) génère `examples/output/gallery.png`.
-
-## Sprint 4 : poids, attributs, signes et types
-
-`draw_graph` prend en charge les informations ajoutées au Sprint 4 tout en
-restant compatible avec les graphes simples sans attributs :
-
-```python
-draw_graph(
-    graph,
-    layout="spring",
-    show_weights=True,          # affiche les poids des arêtes
-    show_attributes=True,       # affiche les attributs (ou une liste de clés)
-    show_signs=None,            # auto si des arêtes '-' existent (True/False pour forcer)
-    show_types=None,            # auto si des types != 'default' existent
-    show_legend=None,           # légende automatique des types et signes
-)
-```
-
-- **Signes des arêtes** : les arêtes `+` sont tracées en vert plein et les
-  arêtes `-` en rouge pointillé avec leur signe.
-- **Types de sommets et de relations** : les sommets sont colorés
-  automatiquement selon `node_type` (sauf si `node_color` ou `highlight` est
-  fourni), les relations `edge_type` sont affichées sur les arêtes, et une
-  légende résume les types et signes présents.
-- **Attributs personnalisés** : `show_attributes=True` (ou une liste de clés
-  comme `["niveau", "depuis"]`) affiche les attributs pertinents des sommets
-  et des arêtes sans surcharger les graphes qui n'en possèdent pas.
-
+La visualisation repose actuellement sur Matplotlib et propose deux placements automatiques. D'autres algorithmes de placement, des styles supplémentaires et des fonctionnalités de visualisation interactive plus avancées pourraient être étudiés dans de futures versions.
